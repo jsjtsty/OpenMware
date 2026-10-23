@@ -91,9 +91,13 @@ SQInteger open_file(HSQUIRRELVM v) { // (filename, mode, compress) -> 0 on succe
 
 SQInteger close_file(HSQUIRRELVM v) { FILE_OBJ->close(); return 0; }
 
-SQInteger read_string(HSQUIRRELVM v) { // (line): non-zero reads up to the end of the line, zero a NUL-terminated string
+SQInteger read_string(HSQUIRRELVM v) { // (line): non-zero reads up to the end of the line, zero a NUL-terminated string; null at the end of the file
 	FileObj* f = FILE_OBJ;
 	const bool line = arg_int(v, 2) != 0;
+	if (f->pos >= f->data.size()) { // scripts read until this returns null
+		sq_pushnull(v);
+		return 1;
+	}
 	std::string s;
 	while (f->pos < f->data.size()) {
 		const char c = static_cast<char>(f->data[f->pos++]);
