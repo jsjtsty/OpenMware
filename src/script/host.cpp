@@ -65,6 +65,11 @@ void register_tail_constants(HSQUIRRELVM v, const uint8_t* d, size_t n, size_t p
 			std::memcpy(&iv, d + pos, 4);
 			pos += 4;
 			sq_pushinteger(v, iv);
+		} else if (tag == 0x05000004 && pos + 4 <= n) { // float
+			float fv;
+			std::memcpy(&fv, d + pos, 4);
+			pos += 4;
+			sq_pushfloat(v, fv);
 		} else if (tag == 0x08000010 && pos + 4 <= n) {
 			uint32_t sl;
 			std::memcpy(&sl, d + pos, 4);

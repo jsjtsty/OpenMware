@@ -1,5 +1,6 @@
 // Global native functions of the script runtime (the ones InitializeSquirrelRuntime registers in the original exe).
 #include "game/input.h"
+#include "game/stage.h"
 #include "game/text_markup.h"
 #include "script/bind.h"
 #include "script/host.h"
@@ -18,8 +19,8 @@ std::mt19937& rng() {
 	return r;
 }
 
-SQInteger screen_width(HSQUIRRELVM v) { sq_pushinteger(v, 1024); return 1; }
-SQInteger screen_height(HSQUIRRELVM v) { sq_pushinteger(v, 576); return 1; }
+SQInteger screen_width(HSQUIRRELVM v) { sq_pushinteger(v, Stage::kWidth); return 1; }
+SQInteger screen_height(HSQUIRRELVM v) { sq_pushinteger(v, Stage::kHeight); return 1; }
 
 SQInteger random_i(HSQUIRRELVM v) { // RandomI(min, max): inclusive range
 	SQInteger lo = sqb::arg_int(v, 2), hi = sqb::arg_int(v, 3);

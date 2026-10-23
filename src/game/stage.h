@@ -173,7 +173,8 @@ using DrawList = std::vector<RenderPass>; // surfaces first, the game frame last
 
 class Stage {
 public:
-	static constexpr int kWidth = 1024, kHeight = 576;
+	// The size of the game's screen in pixels: 1024x576 unless the game's setting.ini says otherwise (set once, before the window opens).
+	static inline int kWidth = 1024, kHeight = 576;
 
 	std::shared_ptr<Sprite> create(const std::string& name);
 	void remove(const Sprite* s);

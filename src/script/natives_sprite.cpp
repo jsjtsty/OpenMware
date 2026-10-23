@@ -308,6 +308,11 @@ SQInteger is_rotating(HSQUIRRELVM v) { sq_pushbool(v, spr(v)->rotate.active); re
 } // namespace
 
 void register_sprite_property_methods(ScriptHost& h) {
+	h.add_method("setSurface", set_surface); // sprites and texts alike
+	h.add_method("setTextureFiltering", target_noop); // the stage always samples bilinearly
+	// setCenter (x, y), used by the older games for the origin of a sprite: how it differs from setPivot is not verified yet, so
+	// the request is accepted and ignored.
+	h.add_method("setCenter", target_noop);
 	h.add_method("setPriority", set_priority);
 	h.add_method("getPriority", get_priority);
 	h.add_method("setErase", set_erase);
@@ -663,7 +668,7 @@ static void register_sprite_members(ScriptHost& h, SQFUNCTION constructor, bool 
 		h.add_method("serialize", target_true); // save files keep no native state: the scripts rebuild the surface
 		h.add_method("deserialize", target_true);
 		for (const char* n : {"setDelayRendering", "setCaptureTarget", "setCopyTarget", "createCustomEffect", "setCustomEffectParameter",
-							  "clear", "setTextureFiltering"})
+							  "clear"})
 			h.add_method(n, target_noop);
 	} else {
 		h.add_method("create", create);
@@ -673,7 +678,6 @@ static void register_sprite_members(ScriptHost& h, SQFUNCTION constructor, bool 
 		h.add_method("saveImage", save_image);
 		register_movie_methods(h);
 	}
-	h.add_method("setSurface", set_surface);
 	register_effect_methods(h);
 	register_sprite_property_methods(h);
 	h.add_method("setClickable", set_clickable);

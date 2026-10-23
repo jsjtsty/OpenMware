@@ -2,6 +2,7 @@
 // ScriptHost::app; everything that needs a real window/audio device is a harmless default until the platform layer exists.
 #include "audio/audio.h"
 #include "game/input.h"
+#include "game/stage.h"
 #include "render/renderer2d.h"
 #include "script/bind.h"
 #include "script/host.h"
@@ -72,8 +73,8 @@ SQInteger cfg_set(HSQUIRRELVM v) {
 #define CFG(name) 	h.add_method_s("getConfig_" #name, cfg_get, #name); 	h.add_method_s("setConfig_" #name, cfg_set, #name);
 
 SQInteger get_config_screen_size(HSQUIRRELVM v) {
-	set_ret(v, 1, 1024.f);
-	set_ret(v, 2, 576.f);
+	set_ret(v, 1, static_cast<float>(Stage::kWidth));
+	set_ret(v, 2, static_cast<float>(Stage::kHeight));
 	return 0;
 }
 // --- time / system -----------------------------------------------------------------------------

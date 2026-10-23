@@ -54,6 +54,17 @@ int run_session(const RunOptions& opt, std::string* error) {
 	std::string err;
 	GameFiles files;
 	if (!files.open(game_dir, keys, &err)) return fail(error, 1, "cannot open game files: " + err);
+	{ // older games carry their screen size in system.npk/setting.ini (SCREEN_WIDTH, SCREEN_HEIGHT)
+		std::vector<uint8_t> ini;
+		if (files.read("setting.ini", ini)) {
+			const std::string text(ini.begin(), ini.end());
+			auto value = [&](const char* key) {
+				const auto at = text.find(key);
+				return at == std::string::npos ? 0 : std::atoi(text.c_str() + text.find('=', at) + 1);
+			};
+			if (const int w = value("SCREEN_WIDTH"), h = value("SCREEN_HEIGHT"); w >= 320 && h >= 240) Stage::kWidth = w, Stage::kHeight = h;
+		}
+	}
 	GpuContext gpu;
 	if (!gpu.init(opt.title.c_str(), Stage::kWidth, Stage::kHeight, shaders, &err)) return fail(error, 1, "init failed: " + err);
 	Renderer2D renderer;
