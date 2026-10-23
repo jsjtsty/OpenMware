@@ -129,6 +129,7 @@ SQInteger set_text(HSQUIRRELVM v) { // create(text) / print(text)
 	t->raw = arg_string(v, 2);
 	if (host().verbose) std::printf("[f%d] [text %s] set \"%s\" field %dx%d\n", host().frame, t->sprite->name.c_str(), t->raw.c_str(), t->style.field_w, t->style.field_h);
 	t->runs = parse_text_markup(t->raw);
+	t->style.char_color.clear();
 	t->dirty = true;
 	t->typing = false;
 	t->typing_elapsed = 0;
@@ -137,6 +138,7 @@ SQInteger set_text(HSQUIRRELVM v) { // create(text) / print(text)
 }
 SQInteger clear_text(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
+	t->style.char_color.clear();
 	t->raw.clear();
 	t->runs.clear();
 	t->dirty = true;
@@ -168,6 +170,12 @@ SQInteger set_font_color(HSQUIRRELVM v) { // (slot, r, g, b, time, tempo)
 		t->font_color[k][2] = arg_float(v, 5) / unit;
 		t->dirty = true;
 	}
+	return 0;
+}
+SQInteger set_character_color(HSQUIRRELVM v) { // (index, time, r, g, b), r/g/b in 0..1 (unlike the per-mille font colours): colours one character
+	TextRef* t = txt(v);
+	t->style.char_color[static_cast<int>(arg_int(v, 2))] = {arg_float(v, 4), arg_float(v, 5), arg_float(v, 6)};
+	t->shown = -1;
 	return 0;
 }
 SQInteger get_font_color(HSQUIRRELVM v) {
@@ -310,6 +318,7 @@ void register_text_class(ScriptHost& h) {
 	h.add_method("setFontColor", set_font_color);
 	h.add_method("getFontColor", get_font_color);
 	h.add_method("setShadowColor", set_shadow_color);
+	h.add_method("setCharacterColor", set_character_color);
 	h.add_method("setField", set_field);
 	h.add_method("getFieldSize", get_field_size);
 	h.add_method("getSize", get_size);

@@ -328,7 +328,10 @@ void rasterize_text(const TextLayout& layout, const TextStyle& st, int visible, 
 		}
 	}
 	for (const LaidGlyph& g : layout.glyphs)
-		if (shown(g)) draw_glyph(g, 0, 0, st.color, 1.f, w, h, k, rgba);
+		if (shown(g)) {
+			const auto it = g.ruby ? st.char_color.end() : st.char_color.find(g.index);
+			draw_glyph(g, 0, 0, it != st.char_color.end() ? it->second.data() : st.color, 1.f, w, h, k, rgba);
+		}
 }
 
 } // namespace omw

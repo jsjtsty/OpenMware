@@ -4,6 +4,7 @@
 #include "game/game_files.h"
 #include "game/text_markup.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -46,6 +47,7 @@ struct TextStyle {
 	int shadow_type = 0, shadow_gap = 0;
 	float shadow_power = 1.f;
 	float shadow_color[3] = {0, 0, 0};
+	std::map<int, std::array<float, 3>> char_color; // per visible character, over `color`
 };
 
 struct LaidGlyph {
