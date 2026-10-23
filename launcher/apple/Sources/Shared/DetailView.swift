@@ -105,8 +105,6 @@ struct DetailView: View {
                         StatTile(icon: "clock", title: L("detail_play_time"), value: game.playSeconds > 0 ? formatDuration(game.playSeconds) : L("never_played"))
                         StatTile(icon: "internaldrive", title: L("detail_size"), value: formatBytes(gameBytes))
                         StatTile(icon: "shippingbox", title: L("detail_archives"), value: "\(archiveCount)")
-                        StatTile(icon: game.storage.icon,
-                                 title: L("detail_storage"), value: L(game.storage.labelKey))
                         StatTile(icon: "tray.full", title: L("detail_save_size"), value: saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
                         StatTile(icon: "key", title: L("detail_keys"), value: keyCount > 0 ? L("add_keys_ok", keyCount) : L("add_keys_invalid"))
                     }
@@ -189,7 +187,6 @@ struct DetailView: View {
             Section {
                 row(L("detail_size"), formatBytes(gameBytes))
                 row(L("detail_archives"), "\(archiveCount)")
-                row(L("detail_storage"), L(game.storage.labelKey))
                 row(L("detail_play_time"), game.playSeconds > 0 ? formatDuration(game.playSeconds) : L("never_played"))
                 row(L("detail_save_size"), saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
                 row(L("detail_keys"), keyCount > 0 ? L("add_keys_ok", keyCount) : L("add_keys_invalid"))

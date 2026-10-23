@@ -163,7 +163,7 @@ struct AddGameView: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func autocorrectionDisabledCompat() -> some View {
         if #available(iOS 16.0, macOS 13.0, *) { self.autocorrectionDisabled() } else { self }
     }

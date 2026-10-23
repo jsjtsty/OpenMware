@@ -26,14 +26,18 @@ struct LibraryView: View {
                             }
                         }
                         .padding(16)
+                    }
+                    .refreshable { sync() }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
                         Text(L("files_more_hint"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
-                            .padding(.bottom, 24)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity)
+                            .background(.bar)
                     }
-                    .refreshable { sync() }
                 }
             }
             .navigationTitle(L("library_title"))
