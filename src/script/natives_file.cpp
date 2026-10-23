@@ -62,7 +62,7 @@ SQInteger open_file(HSQUIRRELVM v) { // (filename, mode, compress) -> 0 on succe
 	f->close();
 	f->data.clear();
 	f->pos = 0;
-	const std::string name = arg_string(v, 2);
+	const std::string name = sqb::arg_path(v, 2);
 	const SQInteger mode = arg_int(v, 3);
 	f->path = std::filesystem::u8path(name);
 	f->writing = mode != 0;

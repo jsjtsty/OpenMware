@@ -14,6 +14,7 @@ namespace omw {
 namespace {
 
 using sqb::arg_int;
+using sqb::arg_path;
 using sqb::arg_string;
 
 std::string lower(std::string s) {
@@ -295,7 +296,7 @@ SQInteger convert_n1_calc_string(HSQUIRRELVM v) {
 }
 
 SQInteger check_file_exists(HSQUIRRELVM v) { // (path) -> bool: in the game archives, else on the disk
-	const std::string name = arg_string(v, 2);
+	const std::string name = arg_path(v, 2);
 	const GameFiles* gf = ScriptHost::current()->files;
 	std::error_code ec;
 	sq_pushbool(v, (gf && gf->exists(name)) || std::filesystem::exists(std::filesystem::u8path(name), ec) ? SQTrue : SQFalse);

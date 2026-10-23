@@ -67,19 +67,19 @@ SQInteger count_text_length(HSQUIRRELVM v) { // (text) -> {text = visible charac
 
 SQInteger file_delete(HSQUIRRELVM v) {
 	std::error_code ec;
-	sq_pushinteger(v, std::filesystem::remove(std::filesystem::u8path(sqb::arg_string(v, 2)), ec) ? 0 : -1);
+	sq_pushinteger(v, std::filesystem::remove(std::filesystem::u8path(sqb::arg_path(v, 2)), ec) ? 0 : -1);
 	return 1;
 }
 SQInteger file_copy(HSQUIRRELVM v) {
 	std::error_code ec;
-	std::filesystem::copy_file(std::filesystem::u8path(sqb::arg_string(v, 2)), std::filesystem::u8path(sqb::arg_string(v, 3)),
+	std::filesystem::copy_file(std::filesystem::u8path(sqb::arg_path(v, 2)), std::filesystem::u8path(sqb::arg_path(v, 3)),
 							   std::filesystem::copy_options::overwrite_existing, ec);
 	sq_pushinteger(v, ec ? -1 : 0);
 	return 1;
 }
 SQInteger file_move(HSQUIRRELVM v) {
 	std::error_code ec;
-	std::filesystem::rename(std::filesystem::u8path(sqb::arg_string(v, 2)), std::filesystem::u8path(sqb::arg_string(v, 3)), ec);
+	std::filesystem::rename(std::filesystem::u8path(sqb::arg_path(v, 2)), std::filesystem::u8path(sqb::arg_path(v, 3)), ec);
 	sq_pushinteger(v, ec ? -1 : 0);
 	return 1;
 }

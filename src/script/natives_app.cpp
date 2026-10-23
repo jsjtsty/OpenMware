@@ -103,7 +103,7 @@ SQInteger set_full_screen(HSQUIRRELVM v) { app().full_screen = arg_int(v, 2) != 
 SQInteger is_full_screen(HSQUIRRELVM v) { sq_pushbool(v, app().full_screen); return 1; }
 SQInteger create_directory(HSQUIRRELVM v) {
 	std::error_code ec;
-	std::filesystem::create_directories(std::filesystem::u8path(arg_string(v, 2)), ec);
+	std::filesystem::create_directories(std::filesystem::u8path(sqb::arg_path(v, 2)), ec);
 	sq_pushinteger(v, ec ? -1 : 0); // 0 = success, like the other natives
 	return 1;
 }
