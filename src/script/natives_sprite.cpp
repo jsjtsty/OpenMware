@@ -234,6 +234,11 @@ SQInteger get_scroll(HSQUIRRELVM v) {
 	return 0;
 }
 
+SQInteger set_uv_offset(HSQUIRRELVM v) { // (u, v) in thousandths of the image: the cursor icons of the older engine step through their frames
+	spr(v)->scroll.start({arg_float(v, 2) / 1000.f, arg_float(v, 3) / 1000.f}, 0.f, 0);
+	return 0;
+}
+
 SQInteger set_pivot(HSQUIRRELVM v) { // TODO: unit unverified (assumed pixels from the top-left corner)
 	Sprite* s = spr(v);
 	if (s->width > 0) s->pivot_x = arg_float(v, 2) / s->width;
@@ -309,6 +314,7 @@ SQInteger is_rotating(HSQUIRRELVM v) { sq_pushbool(v, spr(v)->rotate.active); re
 
 void register_sprite_property_methods(ScriptHost& h) {
 	h.add_method("setSurface", set_surface); // sprites and texts alike
+	h.add_method("setUVOffset", set_uv_offset);
 	h.add_method("setTextureFiltering", target_noop); // the stage always samples bilinearly
 	// setCenter (x, y), used by the older games for the origin of a sprite: how it differs from setPivot is not verified yet, so
 	// the request is accepted and ignored.
