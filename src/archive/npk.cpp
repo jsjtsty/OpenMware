@@ -1,5 +1,7 @@
 #include "archive/npk.h"
 
+#include "archive/inflate.h"
+
 #include <zstd.h>
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 namespace omw {
 namespace {
 
+constexpr uint32_t kMagicNpk2 = 0x324B504Eu; // "NPK2": the older engine, the same layout but raw deflate
 constexpr uint32_t kMagicNpk3 = 0x334B504Eu; // "NPK3"
 constexpr size_t kHeaderSize = 0x20;
 constexpr size_t kSegmentRecordSize = 20;
@@ -106,11 +109,12 @@ std::unique_ptr<NpkArchive> NpkArchive::open(const std::filesystem::path& file,
 	uint32_t magic, count, table_size;
 	std::memcpy(&magic, header, 4);
 	std::memcpy(&a->version_, header + 4, 4);
+	a->deflate_ = magic == kMagicNpk2;
 	std::memcpy(a->iv_.data(), header + 8, 16);
 	std::memcpy(&count, header + 0x18, 4);
 	std::memcpy(&table_size, header + 0x1C, 4);
-	if (magic != kMagicNpk3) {
-		set_error(error, "not an NPK3 archive: " + file.string());
+	if (magic != kMagicNpk3 && magic != kMagicNpk2) {
+		set_error(error, "not an NPK2/NPK3 archive: " + file.string());
 		return nullptr;
 	}
 	if (table_size == 0 || table_size % 16 != 0) {
@@ -170,11 +174,16 @@ bool NpkArchive::read(const NpkEntry& entry, std::vector<uint8_t>& out, std::str
 		plain.resize(s.aligned_size);
 		cipher_->decrypt(iv_.data(), raw.data(), plain.data(), s.aligned_size);
 		if (s.real_size < s.decompressed_size) {
-			// Stored as a zstd frame.
+			// Stored as a zstd frame (NPK3) or a raw deflate stream (NPK2).
 			inflated.resize(s.decompressed_size);
-			const size_t n = ZSTD_decompress(inflated.data(), inflated.size(), plain.data(), s.real_size);
-			if (ZSTD_isError(n) || n != s.decompressed_size) {
-				set_error(error, "zstd failure in " + entry.path);
+			const bool ok = deflate_
+				? inflate_raw(plain.data(), s.real_size, inflated.data(), inflated.size())
+				: [&] {
+					const size_t n = ZSTD_decompress(inflated.data(), inflated.size(), plain.data(), s.real_size);
+					return !ZSTD_isError(n) && n == s.decompressed_size;
+				}();
+			if (!ok) {
+				set_error(error, std::string(deflate_ ? "deflate" : "zstd") + " failure in " + entry.path);
 				return false;
 			}
 			out.insert(out.end(), inflated.begin(), inflated.end());

@@ -23,7 +23,7 @@ std::vector<NpkKey> load_npk_keys(const std::filesystem::path& file, std::string
 struct NpkSegment {
 	uint64_t offset = 0;
 	uint32_t aligned_size = 0;      // bytes stored in the file (AES blocks)
-	uint32_t real_size = 0;         // payload bytes after decryption; < decompressed_size => zstd frame
+	uint32_t real_size = 0;         // payload bytes after decryption; < decompressed_size => compressed
 	uint32_t decompressed_size = 0;
 };
 
@@ -35,7 +35,8 @@ struct NpkEntry {
 	std::vector<NpkSegment> segments;
 };
 
-// Read-only view of an NPK3 archive (AES-256-CBC table and segments, zstd compression).
+// Read-only view of an NPK3 archive (AES-256-CBC table and segments, zstd compression), or of an NPK2 one (the same
+// layout, raw deflate).
 // Not thread-safe: reads share one file handle.
 class NpkArchive {
 public:
@@ -62,6 +63,7 @@ private:
 	std::array<uint8_t, 16> iv_{};
 	std::optional<Aes256Cbc> cipher_;
 	uint32_t version_ = 0;
+	bool deflate_ = false; // NPK2
 	std::vector<NpkEntry> entries_;
 	std::unordered_map<std::string, size_t> index_;
 	std::unordered_map<std::string, size_t> index_ci_;

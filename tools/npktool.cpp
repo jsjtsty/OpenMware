@@ -1,4 +1,4 @@
-// npktool: list / extract / verify NPK3 archives.
+// npktool: list / extract / verify NPK3 (and NPK2) archives.
 //   npktool [--keys FILE] list    ARCHIVE
 //   npktool [--keys FILE] extract ARCHIVE OUTDIR [PREFIX]
 //   npktool [--keys FILE] verify  ARCHIVE

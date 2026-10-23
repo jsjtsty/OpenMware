@@ -26,11 +26,13 @@ endif()
 
 add_library(omw_archive STATIC
 	src/archive/aes256.cpp
+	src/archive/inflate.cpp
 	src/archive/npk.cpp
 )
 target_include_directories(omw_archive PUBLIC src)
 target_link_libraries(omw_archive PUBLIC zstd::libzstd_static)
 target_include_directories(omw_archive PUBLIC "${zstd_SOURCE_DIR}/lib")
+target_include_directories(omw_archive PRIVATE ${STB_INCLUDE_DIRS})
 
 if(OMW_BUILD_TOOLS)
 	add_executable(npktool tools/npktool.cpp)
