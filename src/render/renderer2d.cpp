@@ -517,6 +517,20 @@ void Renderer2D::draw_passes(SDL_GPUCommandBuffer* cmd, const DrawList& list) {
 		SDL_EndGPUCopyPass(cp);
 	};
 
+	// Scaled copy of the whole `from` (fw x fh) over the whole of `to`.
+	auto blit_texture = [&](SDL_GPUTexture* from, int fw, int fh, SDL_GPUTexture* to, int w, int h) {
+		SDL_GPUBlitInfo bi{};
+		bi.source.texture = from;
+		bi.source.w = static_cast<Uint32>(fw);
+		bi.source.h = static_cast<Uint32>(fh);
+		bi.destination.texture = to;
+		bi.destination.w = static_cast<Uint32>(w);
+		bi.destination.h = static_cast<Uint32>(h);
+		bi.load_op = SDL_GPU_LOADOP_DONT_CARE;
+		bi.filter = SDL_GPU_FILTER_LINEAR;
+		SDL_BlitGPUTexture(cmd, &bi);
+	};
+
 	for (size_t pi = 0; pi < list.size(); pi++) {
 		const RenderPass& ps = list[pi];
 		const std::vector<DrawItem>& items = ps.items;
@@ -584,7 +598,10 @@ void Renderer2D::draw_passes(SDL_GPUCommandBuffer* cmd, const DrawList& list) {
 				}
 				if (reads_dest || snap_screen) copy_texture(target, sc.dest, tw, th);
 				if (snap_capture && it.texture && it.texture->gpu) {
-					copy_texture(target, it.texture->gpu, std::min(tw, it.texture->w), std::min(th, it.texture->h));
+					// A capture is made at the supersampled frame size; below that size (inside a surface) a plain copy would
+					// fill only its top-left corner and leave the rest uninitialised, so scale the pass over the whole picture.
+					if (it.texture->w > tw || it.texture->h > th) blit_texture(target, tw, th, it.texture->gpu, it.texture->w, it.texture->h);
+					else copy_texture(target, it.texture->gpu, std::min(tw, it.texture->w), std::min(th, it.texture->h));
 					it.texture->copies++;
 				}
 				begin_pass(target, false, 1.f);
