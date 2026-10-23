@@ -219,9 +219,13 @@ SQInteger set_pitch_space(HSQUIRRELVM v) {
 SQInteger set_row_space(HSQUIRRELVM v) { TextRef* t = txt(v); t->style.row_space = static_cast<int>(arg_int(v, 2)); t->dirty = true; return 0; }
 SQInteger set_ruby_offset(HSQUIRRELVM v) { TextRef* t = txt(v); t->style.ruby_offset = static_cast<int>(arg_int(v, 2)); t->dirty = true; return 0; }
 
-SQInteger rect_result(HSQUIRRELVM v, const std::vector<Rect>& rects, SQInteger idx) {
+SQInteger rect_result(HSQUIRRELVM v, const TextRef* t, const std::vector<Rect>& rects, SQInteger idx) {
 	Rect r;
 	if (idx >= 0 && idx < static_cast<SQInteger>(rects.size())) r = rects[static_cast<size_t>(idx)];
+	if (ScriptHost::current()->color_scale > 1.f && t->sprite) { // the older engine reports the rectangles in screen coordinates
+		r.x += t->sprite->move.value[0];
+		r.y += t->sprite->move.value[1];
+	}
 	set_ret(v, 1, r.x);
 	set_ret(v, 2, r.y);
 	set_ret(v, 3, r.w);
@@ -231,12 +235,12 @@ SQInteger rect_result(HSQUIRRELVM v, const std::vector<Rect>& rects, SQInteger i
 SQInteger get_character_rect(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	if (t->dirty) t->relayout();
-	return rect_result(v, t->layout.char_rects, arg_int(v, 2));
+	return rect_result(v, t, t->layout.char_rects, arg_int(v, 2));
 }
 SQInteger get_ruby_rect(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	if (t->dirty) t->relayout();
-	return rect_result(v, t->layout.ruby_rects, arg_int(v, 2));
+	return rect_result(v, t, t->layout.ruby_rects, arg_int(v, 2));
 }
 
 // ---- typing ----
