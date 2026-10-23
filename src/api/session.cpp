@@ -91,6 +91,7 @@ int run_session(const RunOptions& opt, std::string* error) {
 		host.files = &files;
 		host.enable_discovery();
 		host.verbose = opt.trace;
+		if (files.legacy()) host.color_scale = 1000.f;
 		if (!host.import("media/script/main.nut", &err)) {
 			result = fail(error, 1, "boot failed: " + err);
 			host.renderer = nullptr;

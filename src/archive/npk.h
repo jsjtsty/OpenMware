@@ -54,6 +54,7 @@ public:
 
 	const std::filesystem::path& path() const { return path_; }
 	uint32_t version() const { return version_; }
+	bool legacy() const { return deflate_; } // NPK2: the older engine
 
 private:
 	NpkArchive() = default;

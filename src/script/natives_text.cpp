@@ -162,9 +162,10 @@ SQInteger set_font_color(HSQUIRRELVM v) { // (slot, r, g, b, time, tempo)
 	TextRef* t = txt(v);
 	const int i = static_cast<int>(arg_int(v, 2));
 	for (int k = i < 0 ? 0 : i; k < (i < 0 ? 6 : i + 1) && k < 6; k++) { // slot -1 = every slot
-		t->font_color[k][0] = arg_float(v, 3);
-		t->font_color[k][1] = arg_float(v, 4);
-		t->font_color[k][2] = arg_float(v, 5);
+		const float unit = ScriptHost::current()->color_scale;
+		t->font_color[k][0] = arg_float(v, 3) / unit;
+		t->font_color[k][1] = arg_float(v, 4) / unit;
+		t->font_color[k][2] = arg_float(v, 5) / unit;
 		t->dirty = true;
 	}
 	return 0;
@@ -172,16 +173,17 @@ SQInteger set_font_color(HSQUIRRELVM v) { // (slot, r, g, b, time, tempo)
 SQInteger get_font_color(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	const int i = std::clamp(static_cast<int>(arg_int(v, 2)), 0, 5);
-	for (int c = 0; c < 3; c++) set_ret(v, c + 1, t->font_color[i][c]);
+	for (int c = 0; c < 3; c++) set_ret(v, c + 1, t->font_color[i][c] * ScriptHost::current()->color_scale);
 	return 0;
 }
 SQInteger set_shadow_color(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	const int i = static_cast<int>(arg_int(v, 2));
 	for (int k = i < 0 ? 0 : i; k < (i < 0 ? 6 : i + 1) && k < 6; k++) { // slot -1 = every slot
-		t->shadow_color[k][0] = arg_float(v, 3);
-		t->shadow_color[k][1] = arg_float(v, 4);
-		t->shadow_color[k][2] = arg_float(v, 5);
+		const float unit = ScriptHost::current()->color_scale;
+		t->shadow_color[k][0] = arg_float(v, 3) / unit;
+		t->shadow_color[k][1] = arg_float(v, 4) / unit;
+		t->shadow_color[k][2] = arg_float(v, 5) / unit;
 		t->dirty = true;
 	}
 	return 0;

@@ -16,6 +16,8 @@ public:
 	bool open(const std::filesystem::path& game_dir, const std::filesystem::path& keys_file, std::string* error);
 	NpkArchive* archive(const std::string& name) const; // "script", "cg", ...
 	size_t archive_count() const { return archives_.size(); }
+	// True for the games of the older engine generation (NPK2 archives), whose scripts use some other units.
+	bool legacy() const;
 	// Reads a file from the first archive that contains it (ASCII case-insensitive path).
 	bool exists(const std::string& path) const;
 	bool read(const std::string& path, std::vector<uint8_t>& out) const;

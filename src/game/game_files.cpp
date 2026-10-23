@@ -19,6 +19,12 @@ bool GameFiles::open(const std::filesystem::path& game_dir, const std::filesyste
 	return !archives_.empty();
 }
 
+bool GameFiles::legacy() const {
+	for (const auto& [n, a] : archives_)
+		if (a->legacy()) return true;
+	return false;
+}
+
 NpkArchive* GameFiles::archive(const std::string& name) const {
 	for (const auto& [n, a] : archives_)
 		if (n == name) return a.get();

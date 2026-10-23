@@ -60,6 +60,8 @@ public:
 	void add_global(const char* name, SQFUNCTION fn);
 
 	bool verbose = false;
+	// The value of 1.0 in the colours that scripts pass to the text natives (1 in Totono, 1000 in the older engine).
+	float color_scale = 1.f;
 	// Discovery mode: unknown root-table names resolve to logging stubs instead of raising errors.
 	void enable_discovery();
 	// Debugging aid: compiles and runs a snippet with the root table as `this` (see OMW_EVAL / OMW_EVAL_END).

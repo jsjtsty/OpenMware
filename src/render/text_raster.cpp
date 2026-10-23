@@ -4,6 +4,8 @@
 #include <stb_truetype.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
 #include <cmath>
 #include <cstring>
 
@@ -19,6 +21,27 @@ namespace {
 
 // The font files shipped in font.npk.
 const char* const kFontFiles[] = {"media/font/notosanssc-light.otf", "media/font/notoserifsc-regular.otf"};
+
+// Games of the older engine generation ship no CJK font (they used the system's): these files of the host are tried instead.
+const char* const kSystemFontFiles[] = {
+	"/System/Library/Fonts/Hiragino Sans GB.ttc",
+	"/System/Library/Fonts/STHeiti Medium.ttc",
+	"/System/Library/Fonts/STHeiti Light.ttc",
+	"C:/Windows/Fonts/msyh.ttc",
+	"C:/Windows/Fonts/simhei.ttf",
+	"C:/Windows/Fonts/msgothic.ttc",
+	"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+	"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+	"/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+	"/system/fonts/NotoSansCJK-Regular.ttc",
+};
+
+bool read_disk_file(const char* path, std::vector<uint8_t>& out) {
+	std::ifstream in(path, std::ios::binary);
+	if (!in) return false;
+	out.assign(std::istreambuf_iterator<char>(in), {});
+	return !out.empty();
+}
 
 std::string normalize(const std::string& s) {
 	std::string r;
@@ -109,7 +132,12 @@ FontFace* FontLibrary::face_for_family(const std::string& family) {
 	auto it = faces_.find(best_path);
 	if (it != faces_.end()) return it->second.get();
 	auto face = std::make_unique<FontFace>();
-	if (files_ && files_->read(best_path, face->data)) {
+	bool loaded = files_ && files_->read(best_path, face->data);
+	if (!loaded) { // the game does not ship it: a CJK font of the host
+		if (const char* env = std::getenv("OMW_FONT")) loaded = read_disk_file(env, face->data);
+		for (size_t i = 0; !loaded && i < sizeof(kSystemFontFiles) / sizeof(kSystemFontFiles[0]); i++) loaded = read_disk_file(kSystemFontFiles[i], face->data);
+	}
+	if (loaded) {
 		const int off = stbtt_GetFontOffsetForIndex(face->data.data(), 0);
 		face->ok = stbtt_InitFont(&face->info, face->data.data(), off) != 0;
 	}
