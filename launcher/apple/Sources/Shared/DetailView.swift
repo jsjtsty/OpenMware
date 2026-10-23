@@ -115,6 +115,15 @@ struct DetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button { newName = game.name; showRename = true } label: { Label(L("detail_rename"), systemImage: "pencil") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
         .sheet(item: $keysDraft) { draft in
             KeysEditor(draft: draft) { text in
                 let n = store.setKeys(game, text: text)
