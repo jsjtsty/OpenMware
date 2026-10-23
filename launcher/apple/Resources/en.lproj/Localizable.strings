@@ -89,3 +89,14 @@
 "files_readme_body" = "Place game folders (containing script.npk and the other .npk files) in this OpenMware folder. They appear in the OpenMware library automatically.\nA keys.txt file may be placed inside a game folder, or here to be shared by all games.\n";
 "storage_documents" = "OpenMware folder in Files";
 "detail_keys_paste" = "Paste Keys";
+
+/* Library and detail layout */
+"games" = "Games";
+"section_keys" = "Keys";
+"section_saves" = "Save Data";
+"section_game" = "Game";
+"detail_last_played" = "Last Played";
+"detail_keys_edit" = "Enter or Replace Keys…";
+"keys_editor_hint" = "Enter one 64-digit hexadecimal key per line.";
+"keys_paste_clipboard" = "Paste from Clipboard";
+"keys_import_file" = "Import from File…";

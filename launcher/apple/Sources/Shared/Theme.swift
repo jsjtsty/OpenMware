@@ -1,26 +1,20 @@
 import SwiftUI
 
-/// A generated cover (the engine ships no artwork): a soft gradient from the game's hue, with its first character.
-struct CoverView: View {
+/// A generated cover (the engine ships no artwork): a rounded square with a gradient from the game's hue and its first letter.
+struct Cover: View {
     let game: Game
-    var letterSize: CGFloat = 48
-    var showsLetter = true
+    var size: CGFloat = 56
 
     var body: some View {
-        let h = game.coverHue
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(hue: h, saturation: 0.45, brightness: 0.88),
-                    Color(hue: (h + 0.11).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 0.58),
-                ],
-                startPoint: .topLeading, endPoint: .bottomTrailing)
-            if showsLetter {
-                Text(String(game.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
-                    .font(.system(size: letterSize, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.92))
-            }
-        }
+        let hue = game.coverHue
+        RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+            .fill(LinearGradient(colors: [Color(hue: hue, saturation: 0.55, brightness: 0.85),
+                                          Color(hue: hue, saturation: 0.75, brightness: 0.55)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: size, height: size)
+            .overlay(Text(String(game.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
+                .foregroundStyle(.white))
     }
 }
 
@@ -42,28 +36,53 @@ extension GameStatus {
     }
 }
 
+/// The state of a game as a word and a system color (the running game shows in the accent color).
+struct StatusStyle {
+    let text: String
+    let color: Color
+
+    init(_ status: GameStatus, playing: Bool = false) {
+        if playing { (text, color) = (L("playing"), .accentColor) } else { (text, color) = (status.label, status.color) }
+    }
+}
+
 struct StatusBadge: View {
     let status: GameStatus
 
     var body: some View {
-        let text = status.label, color = status.color
-        Text(text)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(color.opacity(0.6)))
-            .foregroundStyle(color)
+        Text(status.label)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(status.color.opacity(0.18), in: Capsule())
+            .foregroundStyle(status.color)
     }
 }
 
-extension Color {
-    static var cardBackground: Color {
-        #if os(macOS)
-        Color(nsColor: .controlBackgroundColor)
-        #else
-        Color(uiColor: .secondarySystemBackground)
-        #endif
+/// One number of the strip under the iOS game header (like the App Store's ratings / age / size).
+struct Fact: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase).lineLimit(1)
+            Text(value).font(.headline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A number with its caption (macOS game header).
+struct Stat: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.system(.body, design: .rounded).weight(.semibold))
+        }
     }
 }
 

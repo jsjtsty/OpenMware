@@ -5,8 +5,8 @@ options:
   bundleIdPrefix: org.openmware
   createIntermediateGroups: true
   deploymentTarget:
-    iOS: "16.0"
-    macOS: "13.0"
+    iOS: "17.0"
+    macOS: "14.0"
 
 settings:
   base:

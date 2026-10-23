@@ -5,17 +5,23 @@ struct AboutView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("OpenMware").font(.largeTitle.weight(.bold))
-                    Text(L("about_version", Engine.version)).foregroundStyle(.secondary)
-                    Text(L("about_body"))
-                    Text(L("about_licenses")).font(.headline).padding(.top, 8)
-                    Text(L("about_licenses_body")).font(.callout)
-                    Text(L("about_ffmpeg")).font(.callout).foregroundStyle(.secondary)
+            List {
+                Section {
+                    VStack(spacing: 8) {
+                        Text("OpenMware").font(.title2.weight(.bold))
+                        Text(L("about_version", Engine.version)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .listRowBackground(Color.clear)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                Section {
+                    Text(L("about_body")).font(.footnote)
+                }
+                Section(L("about_licenses")) {
+                    Text(L("about_licenses_body")).font(.footnote)
+                    Text(L("about_ffmpeg")).font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .navigationTitle(L("about_title"))
             #if os(iOS)

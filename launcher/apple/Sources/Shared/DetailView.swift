@@ -7,19 +7,18 @@ import AppKit
 import UIKit
 #endif
 
+/// One game, as a grouped form: a header with the cover and the Play button (an App Store product page on iOS, a System Settings
+/// pane on macOS), then the keys, the saves and the game's files.
 struct DetailView: View {
     @EnvironmentObject private var store: LibraryStore
     let gameID: String
-    @Binding var path: [String]
 
     @State private var refresh = 0
     @State private var showRename = false
     @State private var newName = ""
     @State private var confirmClear = false
     @State private var confirmRemove = false
-    @State private var pickKeys = false
-    @State private var pasteKeys = false // iOS: the keys are pasted (the system picker does not work with every install)
-    @State private var pastedKeys = ""
+    @State private var keysDraft: KeysDraft?
     @State private var verifying = false
     @State private var verifyMessage: String?
 
@@ -29,19 +28,98 @@ struct DetailView: View {
         if let game {
             content(game)
         } else {
-            Color.clear.onAppear { path.removeAll() } // removed
+            ContentUnavailableView(L("select_game"), systemImage: "questionmark.folder") // removed
         }
     }
 
     private func content(_ game: Game) -> some View {
-        layout(game)
-        #if os(iOS)
+        let status = store.status(game)
+        let (archiveCount, gameBytes) = store.gameBytes(game)
+        let saveBytes = store.saveBytes(game)
+        let keyCount = store.keyCount(game)
+        let _ = refresh
+        return Form {
+            Section {
+                Header(game: game, status: status, archives: archiveCount, saveBytes: saveBytes)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
+                    .listRowBackground(Color.clear)
+            }
+
+            if let hint = statusHint(status) {
+                Section {
+                    Label { Text(hint).font(.callout) } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(status == .incomplete ? .red : .orange)
+                    }
+                }
+            }
+
+            Section {
+                LabeledContent(L("detail_keys"), value: keyCount > 0 ? L("add_keys_ok", keyCount) : L("add_keys_invalid"))
+                #if os(iOS)
+                Button(L("detail_keys_edit")) { openKeysEditor(game) }
+                Button { verify(game) } label: {
+                    HStack {
+                        Text(L("detail_verify"))
+                        if verifying { Spacer(); ProgressView().controlSize(.small) }
+                    }
+                }
+                .disabled(verifying || status == .incomplete)
+                #else
+                HStack {
+                    Button(L("detail_keys_edit")) { openKeysEditor(game) }
+                    Button(L("detail_verify")) { verify(game) }.disabled(verifying || status == .incomplete)
+                    if verifying { ProgressView().controlSize(.small) }
+                }
+                #endif
+                if let verifyMessage {
+                    Text(verifyMessage).font(.callout).foregroundStyle(.secondary)
+                }
+            } header: { Text(L("section_keys")) }
+
+            Section(L("section_saves")) {
+                LabeledContent(L("detail_save_size"), value: saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
+                #if os(iOS)
+                Button(L("detail_export_saves")) { exportSaves(game) }.disabled(saveBytes == 0)
+                Button(L("detail_clear_saves"), role: .destructive) { confirmClear = true }.disabled(saveBytes == 0)
+                #else
+                HStack {
+                    Button(L("detail_export_saves")) { exportSaves(game) }.disabled(saveBytes == 0)
+                    Spacer()
+                    Button(L("detail_clear_saves"), role: .destructive) { confirmClear = true }.disabled(saveBytes == 0)
+                }
+                #endif
+            }
+
+            Section {
+                LabeledContent(L("detail_size"), value: formatBytes(gameBytes))
+                LabeledContent(L("detail_archives"), value: "\(archiveCount)")
+                #if os(iOS)
+                Button(L("detail_rename")) { newName = game.name; showRename = true }
+                if game.storage.documentsFolder == nil {
+                    Button(L("detail_remove"), role: .destructive) { confirmRemove = true }
+                }
+                #else
+                HStack {
+                    Button(L("detail_reveal")) { NSWorkspace.shared.activateFileViewerSelecting([store.folder(game)]) }
+                    Button(L("detail_rename")) { newName = game.name; showRename = true }
+                    Spacer()
+                    Button(L("detail_remove"), role: .destructive) { confirmRemove = true }
+                }
+                #endif
+            } header: { Text(L("section_game")) } footer: {
+                if let folder = game.storage.documentsFolder { Text(L("files_remove_hint", folder)) }
+            }
+        }
+        .groupedFormStyle()
         .navigationTitle(game.name)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { newName = game.name; showRename = true } label: { Label(L("detail_rename"), systemImage: "pencil") }
+        .sheet(item: $keysDraft) { draft in
+            KeysEditor(draft: draft) { text in
+                let n = store.setKeys(game, text: text)
+                verifyMessage = L("add_keys_ok", n)
+                refresh += 1
             }
         }
         .alert(L("detail_rename"), isPresented: $showRename) {
@@ -55,212 +133,18 @@ struct DetailView: View {
         .confirmationDialog(L("confirm_remove", game.name), isPresented: $confirmRemove, titleVisibility: .visible) {
             Button(L("detail_remove"), role: .destructive) { store.remove(game) }
         }
-        .fileImporter(isPresented: $pickKeys, allowedContentTypes: [.plainText, .data]) { result in
-            guard case .success(let url) = result else { return }
-            let count = store.setKeys(game, text: store.readText(url))
-            verifyMessage = count > 0 ? L("add_keys_ok", count) : L("add_keys_invalid")
-            refresh += 1
+    }
+
+    private func statusHint(_ status: GameStatus) -> String? {
+        switch status {
+        case .keysMissing: return L("cannot_play_keys")
+        case .incomplete: return L("cannot_play_incomplete")
+        case .ready: return nil
         }
     }
 
-    #if os(macOS)
-    /// macOS: a banner with the cover and the play button, the facts as tiles, then the actions on cards.
-    @ViewBuilder
-    private func layout(_ game: Game) -> some View {
-        let status = store.status(game)
-        let (archiveCount, gameBytes) = store.gameBytes(game)
-        let saveBytes = store.saveBytes(game)
-        let keyCount = store.keyCount(game)
-        let isPlaying = store.playing == game.id
-        let _ = refresh
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                GameHero(game: game, status: status) {
-                    if isPlaying {
-                        Button { store.stop() } label: { Label(L("stop"), systemImage: "stop.fill") }
-                            .buttonStyle(HeroButtonStyle(prominent: false))
-                    } else {
-                        Button { store.play(game) } label: { Label(L("play"), systemImage: "play.fill") }
-                            .buttonStyle(HeroButtonStyle())
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(status != .ready || store.playing != nil)
-                    }
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([store.folder(game)]) } label: { Label(L("detail_reveal"), systemImage: "folder") }
-                        .buttonStyle(HeroButtonStyle(prominent: false))
-                }
-
-                switch status {
-                case .keysMissing:
-                    notice(L("cannot_play_keys"), icon: "key.slash", color: .orange)
-                case .incomplete:
-                    notice(L("cannot_play_incomplete"), icon: "exclamationmark.triangle.fill", color: .red)
-                case .ready:
-                    EmptyView()
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L("detail_section_info")).font(.headline).padding(.leading, 4)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], spacing: 12) {
-                        StatTile(icon: "clock", title: L("detail_play_time"), value: game.playSeconds > 0 ? formatDuration(game.playSeconds) : L("never_played"))
-                        StatTile(icon: "internaldrive", title: L("detail_size"), value: formatBytes(gameBytes))
-                        StatTile(icon: "shippingbox", title: L("detail_archives"), value: "\(archiveCount)")
-                        StatTile(icon: "tray.full", title: L("detail_save_size"), value: saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
-                        StatTile(icon: "key", title: L("detail_keys"), value: keyCount > 0 ? L("add_keys_ok", keyCount) : L("add_keys_invalid"))
-                    }
-                }
-
-                CardSection(title: L("detail_section_manage")) {
-                    ActionRow(icon: "checkmark.shield", title: L("detail_verify"), busy: verifying) { verify(game) }
-                        .disabled(verifying || status == .incomplete)
-                    if let verifyMessage {
-                        Text(verifyMessage)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 44)
-                            .padding(.bottom, 10)
-                    }
-                    Divider().padding(.leading, 44)
-                    ActionRow(icon: "key", title: L("detail_keys_replace")) { pickKeys = true }
-                    Divider().padding(.leading, 44)
-                    ActionRow(icon: "square.and.arrow.up", title: L("detail_export_saves")) { exportSaves(game) }
-                        .disabled(saveBytes == 0)
-                }
-
-                CardSection(title: L("detail_section_danger")) {
-                    ActionRow(icon: "trash", title: L("detail_clear_saves"), destructive: true) { confirmClear = true }
-                        .disabled(saveBytes == 0)
-                    Divider().padding(.leading, 44)
-                    ActionRow(icon: "xmark.bin", title: L("detail_remove"), destructive: true) { confirmRemove = true }
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: 860)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
-    }
-
-    private func notice(_ text: String, icon: String, color: Color) -> some View {
-        Label(text, systemImage: icon)
-            .font(.callout.weight(.medium))
-            .foregroundStyle(color)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-    #else
-    @ViewBuilder
-    private func layout(_ game: Game) -> some View {
-        let status = store.status(game)
-        let (archiveCount, gameBytes) = store.gameBytes(game)
-        let saveBytes = store.saveBytes(game)
-        let keyCount = store.keyCount(game)
-        let isPlaying = store.playing == game.id
-        let _ = refresh
-
-        List {
-            Section {
-                VStack(spacing: 14) {
-                    CoverView(game: game, letterSize: 72)
-                        .frame(height: 170)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    if isPlaying {
-                        Label(L("playing"), systemImage: "play.fill").frame(maxWidth: .infinity)
-                    } else {
-                        Button { store.play(game) } label: { Label(L("play"), systemImage: "play.fill").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                            .disabled(status != .ready || store.playing != nil)
-                    }
-                    switch status {
-                    case .keysMissing: Label(L("cannot_play_keys"), systemImage: "key.slash").foregroundStyle(.orange)
-                    case .incomplete: Label(L("cannot_play_incomplete"), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-                    case .ready: EmptyView()
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-                .listRowBackground(Color.clear)
-            }
-
-            Section {
-                row(L("detail_size"), formatBytes(gameBytes))
-                row(L("detail_archives"), "\(archiveCount)")
-                row(L("detail_play_time"), game.playSeconds > 0 ? formatDuration(game.playSeconds) : L("never_played"))
-                row(L("detail_save_size"), saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
-                row(L("detail_keys"), keyCount > 0 ? L("add_keys_ok", keyCount) : L("add_keys_invalid"))
-            }
-
-            Section {
-                Button { verify(game) } label: {
-                    HStack {
-                        Label(L("detail_verify"), systemImage: "checkmark.shield")
-                        if verifying { Spacer(); ProgressView().controlSize(.small) }
-                    }
-                }
-                .disabled(verifying || status == .incomplete)
-                if let verifyMessage {
-                    Text(verifyMessage).font(.callout).foregroundStyle(.secondary)
-                }
-                Button { pastedKeys = UIPasteboard.general.string ?? ""; pasteKeys = true } label: { Label(L("detail_keys_paste"), systemImage: "doc.on.clipboard") }
-                Button { pickKeys = true } label: { Label(L("detail_keys_replace"), systemImage: "key") }
-                Button { exportSaves(game) } label: { Label(L("detail_export_saves"), systemImage: "square.and.arrow.up") }
-                    .disabled(saveBytes == 0)
-            }
-
-            Section {
-                Button(role: .destructive) { confirmClear = true } label: { Label(L("detail_clear_saves"), systemImage: "trash") }
-                    .disabled(saveBytes == 0)
-                if game.storage.documentsFolder == nil {
-                    Button(role: .destructive) { confirmRemove = true } label: { Label(L("detail_remove"), systemImage: "trash.fill") }
-                }
-            } footer: {
-                if let folder = game.storage.documentsFolder { Text(L("files_remove_hint", folder)) }
-            }
-        }
-        .sheet(isPresented: $pasteKeys) { keysEditor(game) }
-    }
-
-    /// Paste the keys (starts with the clipboard); saving replaces the game's keys.txt.
-    private func keysEditor(_ game: Game) -> some View {
-        let count = Keys.parse(pastedKeys).count
-        return NavigationStack {
-            Form {
-                Section {
-                    TextEditor(text: $pastedKeys)
-                        .font(.system(.caption, design: .monospaced))
-                        .frame(minHeight: 160)
-                        .autocorrectionDisabledCompat()
-                } footer: {
-                    Text(pastedKeys.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L("add_keys_paste")
-                         : count > 0 ? L("add_keys_ok", count) : L("add_keys_invalid"))
-                }
-            }
-            .navigationTitle(L("detail_keys_paste"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("cancel")) { pasteKeys = false } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("save")) {
-                        let n = store.setKeys(game, text: pastedKeys)
-                        verifyMessage = L("add_keys_ok", n)
-                        refresh += 1
-                        pasteKeys = false
-                    }
-                    .disabled(count == 0)
-                }
-            }
-        }
-    }
-    #endif
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-        }
+    private func openKeysEditor(_ game: Game) {
+        keysDraft = KeysDraft(text: store.readText(store.keysURL(game)).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// Opens the archives with the keys in a background task and reports the result.
@@ -304,4 +188,103 @@ struct DetailView: View {
         }
         #endif
     }
+}
+
+/// The top of the game page: cover, name, state and Play; below it the numbers.
+private struct Header: View {
+    @EnvironmentObject private var store: LibraryStore
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+    let game: Game
+    let status: GameStatus
+    let archives: Int
+    let saveBytes: Int64
+
+    private var lastPlayed: String { game.lastPlayedAt?.formatted(date: .abbreviated, time: .omitted) ?? L("never_played") }
+    private var playTime: String { game.playSeconds > 0 ? formatDuration(game.playSeconds) : L("never_played") }
+
+    #if os(macOS)
+    var body: some View {
+        let playing = store.playing == game.id
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 20) {
+                Cover(game: game, size: 104)
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(game.name).font(.system(size: 26, weight: .bold)).lineLimit(2)
+                    HStack(spacing: 8) {
+                        StatusBadge(status: status)
+                        if let played = game.lastPlayedAt {
+                            Text(L("last_played", played.formatted(date: .abbreviated, time: .shortened)))
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack(spacing: 10) {
+                        if playing {
+                            Button(L("stop")) { store.stop() }
+                                .controlSize(.large)
+                                .keyboardShortcut(".", modifiers: .command)
+                        } else {
+                            Button { store.play(game) } label: {
+                                Label(L("play"), systemImage: "play.fill").frame(minWidth: 110)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(status != .ready || store.playing != nil)
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 28) {
+                Stat(title: L("detail_play_time"), value: playTime)
+                Stat(title: L("detail_archives"), value: "\(archives)")
+                Stat(title: L("section_saves"), value: saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
+            }
+        }
+        .padding(.vertical, 6)
+    }
+    #else
+    var body: some View {
+        let playing = store.playing == game.id
+        let cover: CGFloat = sizeClass == .regular ? 128 : 104
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 16) {
+                Cover(game: game, size: cover)
+                    .overlay(RoundedRectangle(cornerRadius: cover * 0.22, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(game.name).font(.title2.weight(.bold)).lineLimit(2)
+                    Text(StatusStyle(status, playing: playing).text).font(.subheadline)
+                        .foregroundStyle(StatusStyle(status, playing: playing).color)
+                    Spacer(minLength: 10)
+                    Button { store.play(game) } label: {
+                        HStack(spacing: 6) {
+                            if playing { ProgressView() }
+                            Text(playing ? L("playing") : L("play")).fontWeight(.semibold)
+                        }
+                        .padding(.horizontal, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .disabled(status != .ready || store.playing != nil)
+                }
+                .frame(minHeight: cover, alignment: .topLeading)
+                Spacer(minLength: 0)
+            }
+
+            Divider()
+
+            HStack(spacing: 0) {
+                Fact(title: L("detail_play_time"), value: playTime)
+                Divider().frame(height: 30)
+                Fact(title: L("detail_last_played"), value: lastPlayed)
+                Divider().frame(height: 30)
+                Fact(title: L("detail_archives"), value: "\(archives)")
+            }
+        }
+    }
+    #endif
 }
