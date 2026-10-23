@@ -1,4 +1,4 @@
-// Read access to the game's NPK archives (script, cg, system, sound, voice, dx, font) by archive-relative path.
+// Read access to the game's NPK archives (script, cg, system, N4_sys, sound, voice, dx, font) by archive-relative path.
 #pragma once
 
 #include "archive/npk.h"
@@ -17,6 +17,7 @@ public:
 	NpkArchive* archive(const std::string& name) const; // "script", "cg", ...
 	size_t archive_count() const { return archives_.size(); }
 	// Reads a file from the first archive that contains it (ASCII case-insensitive path).
+	bool exists(const std::string& path) const;
 	bool read(const std::string& path, std::vector<uint8_t>& out) const;
 
 private:
