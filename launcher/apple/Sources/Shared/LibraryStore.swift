@@ -310,10 +310,24 @@ final class LibraryStore: ObservableObject {
         guard pid > 0, let app = NSRunningApplication(processIdentifier: pid) else { return }
         if #available(macOS 14.0, *) {
             NSApp.yieldActivation(to: app)
-            _ = app.activate(options: [])
+            _ = app.activate(from: NSRunningApplication.current, options: [])
         } else {
             _ = app.activate(options: [.activateIgnoringOtherApps])
         }
+    }
+
+    /// Calls `found` once the process has a window on screen, or `gone` when `timeout` seconds pass without one.
+    private static func whenWindowAppears(of pid: pid_t, timeout: TimeInterval, found: @escaping () -> Void) {
+        let deadline = Date().addingTimeInterval(timeout)
+        func poll() {
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            if windows.contains(where: { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }) {
+                found()
+            } else if Date() < deadline {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { poll() }
+            }
+        }
+        poll()
     }
     #endif
 
@@ -344,15 +358,20 @@ final class LibraryStore: ObservableObject {
                 }
             }
             // The launcher steps aside while the game runs and comes back when it ends (above). macOS only lets a process
-            // started from here take the keyboard focus when this app hands it over, so the activation is yielded to the
-            // player now (its window asks for focus when it opens) and given again once that window is up. The short wait
-            // also skips hiding when the game fails at once.
+            // started from here take the keyboard focus when this app hands it over, and hiding this app makes the system
+            // pick another one to activate. So the activation is yielded to the player once its window is on screen (loading
+            // the game can take seconds), and again after this app has hidden. A game that fails at once never gets a
+            // window, so the launcher stays.
             let pid = player?.processIdentifier ?? 0
-            Self.handFocus(to: pid)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            Self.whenWindowAppears(of: pid, timeout: 30) { [weak self] in
                 guard self?.playing == game.id else { return }
                 Self.handFocus(to: pid)
                 NSApp.hide(nil)
+                for delay in [0.1, 0.4] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        if self?.playing == game.id { Self.handFocus(to: pid) }
+                    }
+                }
             }
         } catch {
             access.stop()
