@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><clipPath id="ground"><rect width="1024" height="767"/></clipPath>
+    <mask id="shape" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <circle cx="512" cy="428" r="74" fill="#c8c8c8"/><path d="M196,760 L362,292 L628,760 Z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>
+      <path d="M362,292 L628,760 L432,760 Z" fill="#7a7a7a" stroke="#7a7a7a" stroke-width="14" stroke-linejoin="round"
+          clip-path="url(#ground)"/><path d="M396,760 L662,292 L828,760 Z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>
+      <path d="M662,292 L828,760 L722,760 Z" fill="#7a7a7a" stroke="#7a7a7a" stroke-width="14" stroke-linejoin="round"
+          clip-path="url(#ground)"/></mask></defs>
+  <g transform="translate(512,512) scale(1.0) translate(-512,-512)">
+    <rect width="1024" height="1024" fill="#fff" mask="url(#shape)"/>
+  </g></svg>

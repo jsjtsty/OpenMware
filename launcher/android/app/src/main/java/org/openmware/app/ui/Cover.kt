@@ -1,7 +1,6 @@
 package org.openmware.app.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -82,12 +80,10 @@ fun Cover(
 /** The app icon (its adaptive layers, cropped to the visible part) in a rounded square. */
 @Composable
 fun AppIcon(size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(colorResource(R.color.ic_launcher_background)),
-    ) {
-        Image(
-            painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
-        )
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.28f))) {
+        // The adaptive icon's layers, zoomed to the 72 dp that a launcher shows of the 108 dp canvas.
+        val zoom = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+        Image(painterResource(R.mipmap.ic_launcher_background), contentDescription = null, modifier = zoom)
+        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = zoom)
     }
 }
