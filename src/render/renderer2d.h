@@ -46,6 +46,8 @@ public:
 	bool save_frame_png(const DrawList& list, const std::string& path);
 	// Reads a texture back, scales it to w x h and saves it as PNG (save-file thumbnails).
 	bool save_texture_png(Texture* t, int w, int h, const std::string& path);
+	// Saves the game frame that was rendered last, scaled to w x h (thumbnails of the older engine).
+	bool save_last_frame_png(int w, int h, const std::string& path);
 
 private:
 	struct Vertex {

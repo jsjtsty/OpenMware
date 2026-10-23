@@ -77,9 +77,16 @@ void init_image(Sprite* s, const std::string& file, int x, int y, int w, int h) 
 	}
 }
 
+void init_screen(Sprite* s, float u, float vv, float w, float h);
+
 SQInteger create(HSQUIRRELVM v) { // (file, x, y, w, h)
 	Sprite* s = spr(v);
 	TRACE_SPRITE("[f%d] [sprite %s] create %s\n", host().frame, s->name.c_str(), arg_string(v, 2).c_str());
+	if (arg_string(v, 2) == "SCREEN") { // the older engine makes a screen sprite this way
+		init_screen(s, 0, 0, -1, -1);
+		sq_pushinteger(v, 0);
+		return 1;
+	}
 	init_image(s, arg_string(v, 2), static_cast<int>(arg_int(v, 3, -1)), static_cast<int>(arg_int(v, 4, -1)),
 			   static_cast<int>(arg_int(v, 5, -1)), static_cast<int>(arg_int(v, 6, -1)));
 	sq_pushinteger(v, (s->texture != nullptr || !host().renderer) ? 0 : -1); // 0 = success
@@ -96,13 +103,12 @@ SQInteger create_color(HSQUIRRELVM v) { // (w, h, r, g, b)
 	return 1;
 }
 
-SQInteger create_screen(HSQUIRRELVM v) { // (u, v, w, h): shows the region of what has been drawn below it
-	Sprite* s = spr(v);
+void init_screen(Sprite* s, float u, float vv, float w, float h) { // the region of what has been drawn below the sprite
 	s->kind = Sprite::Kind::Screen;
-	s->sub_x = static_cast<int>(std::max(0.f, arg_float(v, 2, 0)));
-	s->sub_y = static_cast<int>(std::max(0.f, arg_float(v, 3, 0)));
-	s->width = arg_float(v, 4, -1) > 0 ? arg_float(v, 4) : static_cast<float>(Stage::kWidth);
-	s->height = arg_float(v, 5, -1) > 0 ? arg_float(v, 5) : static_cast<float>(Stage::kHeight);
+	s->sub_x = static_cast<int>(std::max(0.f, u));
+	s->sub_y = static_cast<int>(std::max(0.f, vv));
+	s->width = w > 0 ? w : static_cast<float>(Stage::kWidth);
+	s->height = h > 0 ? h : static_cast<float>(Stage::kHeight);
 	s->sub_w = static_cast<int>(s->width);
 	s->sub_h = static_cast<int>(s->height);
 	if (s->sub_x == 0 && s->sub_y == 0 && s->width >= Stage::kWidth && s->height >= Stage::kHeight && host().renderer) {
@@ -119,6 +125,10 @@ SQInteger create_screen(HSQUIRRELVM v) { // (u, v, w, h): shows the region of wh
 		}
 	}
 	TRACE_SPRITE("[f%d] [sprite %s] createScreen %dx%d at %d,%d capture=%d tex=%d\n", host().frame, s->name.c_str(), s->sub_w, s->sub_h, s->sub_x, s->sub_y, s->is_capture ? 1 : 0, s->texture ? 1 : 0);
+}
+
+SQInteger create_screen(HSQUIRRELVM v) { // (u, v, w, h): shows the region of what has been drawn below it
+	init_screen(spr(v), arg_float(v, 2, 0), arg_float(v, 3, 0), arg_float(v, 4, -1), arg_float(v, 5, -1));
 	sq_pushinteger(v, 0);
 	return 1;
 }
@@ -153,7 +163,11 @@ SQInteger target_noop(HSQUIRRELVM) { return 0; }
 SQInteger save_image(HSQUIRRELVM v) {
 	Sprite* s = spr(v);
 	if (!s || !s->texture || !host().renderer) return 0;
-	host().renderer->save_texture_png(s->texture, static_cast<int>(arg_int(v, 3)), static_cast<int>(arg_int(v, 4)), arg_string(v, 2));
+	const int w = static_cast<int>(arg_int(v, 3)), h = static_cast<int>(arg_int(v, 4));
+	if (s->is_capture && s->texture->copies == 0) // the capture has not been taken yet: the frame that was shown last is what it would hold
+		host().renderer->save_last_frame_png(w, h, sqb::arg_path(v, 2));
+	else
+		host().renderer->save_texture_png(s->texture, w, h, sqb::arg_path(v, 2));
 	return 0;
 }
 

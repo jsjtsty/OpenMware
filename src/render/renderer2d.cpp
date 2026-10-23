@@ -721,6 +721,14 @@ bool Renderer2D::save_frame_png(const DrawList& list, const std::string& path) {
 	return ok;
 }
 
+bool Renderer2D::save_last_frame_png(int w, int h, const std::string& path) {
+	Texture t;
+	t.gpu = frame_;
+	t.w = Stage::kWidth * ss_;
+	t.h = Stage::kHeight * ss_;
+	return save_texture_png(&t, w, h, path);
+}
+
 bool Renderer2D::save_texture_png(Texture* t, int w, int h, const std::string& path) {
 	if (!t || !t->gpu || w <= 0 || h <= 0) return false;
 	SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device);
