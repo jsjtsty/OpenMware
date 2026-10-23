@@ -4,10 +4,10 @@
 
     <string name="library_title">Library</string>
     <string name="add_game">Add game</string>
-    <string name="empty_title">No games yet</string>
-    <string name="empty_body">OpenMware is an engine and does not include any game. Add the folder of your own copy of a supported game.</string>
+    <string name="empty_title">The Library Is Empty</string>
+    <string name="empty_body">OpenMware is a game engine and does not include any game content. Add the folder of a supported game that you legally own.</string>
     <string name="status_ready">Ready</string>
-    <string name="status_keys_missing">Keys needed</string>
+    <string name="status_keys_missing">Keys required</string>
     <string name="status_incomplete">Incomplete</string>
     <string name="never_played">Never played</string>
     <string name="last_played">Last played %1$s</string>
@@ -52,7 +52,7 @@
     <string name="detail_no_saves">No save data</string>
     <string name="confirm_clear_saves">Delete all save data of “%1$s”? This cannot be undone.</string>
     <string name="confirm_remove">Remove “%1$s” and its copied files from this device? Save data is deleted too.</string>
-    <string name="cannot_play_keys">Import the keys first.</string>
+    <string name="cannot_play_keys">Import the keys before playing.</string>
     <string name="cannot_play_incomplete">The game files are incomplete.</string>
     <string name="minutes_short">%1$d min</string>
     <string name="hours_short">%1$d h %2$d min</string>
@@ -60,6 +60,18 @@
     <string name="about_title">About</string>
     <string name="about_body">OpenMware is an open-source engine that runs the original data of supported visual novels. It contains no game data. Use it only with a copy you own.</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_licenses">Open-source licences</string>
+    <string name="about_licenses">Open-source licenses</string>
     <string name="about_licenses_body">SDL3 (zlib), zstd (BSD), libwebp (BSD), stb (public domain), Squirrel (MIT) and FFmpeg (LGPL 2.1+, shipped as separate libraries that can be replaced).</string>
+
+    <string name="more_options">More options</string>
+    <string name="about_tagline">A game engine for supported visual novels</string>
+    <string name="about_version_label">Engine version</string>
+    <string name="played_for">Played for %1$s</string>
+    <string name="section_keys">Keys</string>
+    <string name="section_saves">Save Data</string>
+    <string name="section_game">Game</string>
+    <string name="detail_keys_edit">Enter or replace keys</string>
+    <string name="keys_editor_hint">Enter one 64-digit hexadecimal key per line.</string>
+    <string name="keys_paste_clipboard">Paste from clipboard</string>
+    <string name="keys_import_file">Import from file</string>
 </resources>
