@@ -178,9 +178,14 @@ file(GENERATE OUTPUT "${_ff_script}" CONTENT
 ${_ff_pre}
 cd '${_ff_build_sh}'
 mkdir -p zlib-ng
-if ! cmp -s \"\$2\" 'zlib-ng/${_ff_zlib_name}'; then
+archive=\"\$2\"
+# CMake's Xcode generator can pass the platform suffix as a literal in TARGET_FILE.
+if [ -n \"\${EFFECTIVE_PLATFORM_NAME:-}\" ]; then
+  archive=\"\${archive/'\${EFFECTIVE_PLATFORM_NAME}'/\$EFFECTIVE_PLATFORM_NAME}\"
+fi
+if ! cmp -s \"\$archive\" 'zlib-ng/${_ff_zlib_name}'; then
   if [ -f config.h ]; then make clean ${_ff_make_vars}; fi
-  cp \"\$2\" 'zlib-ng/${_ff_zlib_name}'
+  cp \"\$archive\" 'zlib-ng/${_ff_zlib_name}'
 fi
 if [ ! -f config.h ]; then
   \"\$1/configure\"${_ff_quoted} || { echo '--- ffbuild/config.log (tail) ---'; tail -n 80 ffbuild/config.log; echo 'PATH='\"\$PATH\"; exit 1; }
