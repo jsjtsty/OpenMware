@@ -7,7 +7,7 @@
 | libwebp | BSD-3-Clause | static, decoder only |
 | stb | public domain / MIT | headers |
 | Squirrel 2.2.4 | MIT | static, modified (`third_party/squirrel2`) |
-| FFmpeg n9.0.2 | **LGPL-2.1-or-later** | **dynamic libraries**, see below |
+| FFmpeg n9.1 | **LGPL-2.1-or-later** | **dynamic libraries**, see below |
 
 ## FFmpeg (LGPL)
 

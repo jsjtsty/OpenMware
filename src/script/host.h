@@ -5,6 +5,7 @@
 
 #include <squirrel.h>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -13,12 +14,19 @@
 
 namespace omw {
 
+struct WindowConfig {
+	int width = 0;
+	int height = 0;
+	bool resize_pending = false;
+};
+
 // State shared between the script natives and the platform layer (window, input, audio).
 struct AppState {
 	bool closing = false;
 	bool reboot = false; // ::RebootRequest(): after the script exits, start the game again from the boot script
 	std::string title;
 	std::map<std::string, double> config; // Config_* values; unknown ones read as 0
+	WindowConfig window;
 	bool full_screen = false;
 	float frame_speed = 1.0f;
 };
@@ -33,6 +41,7 @@ class ScriptHost {
 public:
 	static ScriptHost* current();
 	AppState app;
+	std::function<void(AppState&)> apply_window_config;
 	int frame = 0; // frames resumed so far
 	Stage* stage = nullptr;       // set by the game; null when running headless (scriptrun)
 	Renderer2D* renderer = nullptr;

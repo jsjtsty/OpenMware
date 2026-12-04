@@ -10,6 +10,7 @@
 #include <chrono>
 #include <ctime>
 #include <filesystem>
+#include <limits>
 
 namespace omw {
 namespace {
@@ -73,8 +74,22 @@ SQInteger cfg_set(HSQUIRRELVM v) {
 #define CFG(name) 	h.add_method_s("getConfig_" #name, cfg_get, #name); 	h.add_method_s("setConfig_" #name, cfg_set, #name);
 
 SQInteger get_config_screen_size(HSQUIRRELVM v) {
-	set_ret(v, 1, static_cast<float>(Stage::kWidth));
-	set_ret(v, 2, static_cast<float>(Stage::kHeight));
+	const auto& window = app().window;
+	set_ret(v, 1, static_cast<float>(window.width ? window.width : Stage::kWidth));
+	set_ret(v, 2, static_cast<float>(window.height ? window.height : Stage::kHeight));
+	return 0;
+}
+SQInteger set_config_screen_size(HSQUIRRELVM v) {
+	SQInteger width = 0, height = 0;
+	if (SQ_SUCCEEDED(sq_getinteger(v, 2, &width)) && SQ_SUCCEEDED(sq_getinteger(v, 3, &height)) &&
+		width > 0 && height > 0 && width <= std::numeric_limits<int>::max() && height <= std::numeric_limits<int>::max()) {
+		app().window = {static_cast<int>(width), static_cast<int>(height), true};
+	}
+	return 0;
+}
+SQInteger apply_system_config(HSQUIRRELVM) {
+	auto& host = *ScriptHost::current();
+	if (host.apply_window_config) host.apply_window_config(host.app);
 	return 0;
 }
 // --- time / system -----------------------------------------------------------------------------
@@ -119,7 +134,8 @@ void register_app_class(ScriptHost& h) {
 	h.add_method_s("getFrameRate", cfg_get, "FrameRate");
 	h.add_method_s("setFrameRate", cfg_set, "FrameRate");
 	h.add_method("getConfig_ScreenSize", get_config_screen_size);
-	h.add_method("setConfig_ScreenSize", ret_null);
+	h.add_method("setConfig_ScreenSize", set_config_screen_size);
+	h.add_method("applySystemConfig", apply_system_config);
 	h.add_method("getFrameSpeed", get_frame_speed);
 	h.add_method("setMaxFrameTime", ret_null);
 	h.add_method("getMilliTime", get_milli_time);
@@ -194,7 +210,7 @@ void register_app_class(ScriptHost& h) {
 	for (const char* n : {"loadTexture", "loadFont", "loadParticle", "mountFile", "loadSystemConfig"}) h.add_method(n, ret_true);
 	for (const char* n : {"unloadTexture", "unloadFont", "unloadParticle", "unmountFile", "clearFontCache", "setParticleDebugDrawEnable",
 						  "injectSoundFile", "ejectSoundFile", "defineSoundGroup", "setSoundGroupVolume",
-						  "createPhysicsWorld", "deletePhysicsWorld", "saveSystemConfig", "applyPresetConfig", "applySystemConfig",
+						  "createPhysicsWorld", "deletePhysicsWorld", "saveSystemConfig", "applyPresetConfig",
 						  "setCursor", "showCursor", "setCursorPosition", "clearMouseInput", "setGamepadVibration",
 						  "fadeoutScreen", "fadeoutColor", "callTask", "bindModule", "loadModule"})
 		h.add_method(n, ret_null);

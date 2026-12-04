@@ -8,7 +8,7 @@
 include(ExternalProject)
 
 set(OMW_FFMPEG_ROOT "" CACHE PATH "Use this FFmpeg prefix instead of building FFmpeg from source")
-set(OMW_FFMPEG_VERSION n9.0.2)
+set(OMW_FFMPEG_VERSION n9.1)
 set(_omw_ff_libs avformat avcodec swscale swresample avutil)
 
 add_library(omw_ffmpeg INTERFACE)
@@ -159,7 +159,8 @@ foreach(_a IN LISTS _ff_args)
 	string(APPEND _ff_quoted " '${_a}'")
 endforeach()
 
-set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build")
+# FFmpeg's generated config.h and object files are specific to the source release.
+set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}")
 set(_ff_script "${CMAKE_BINARY_DIR}/ffmpeg_build.sh")
 omw_msys_path(_ff_build_sh "${_ff_build_dir}")
 file(WRITE "${_ff_script}"
@@ -211,7 +212,7 @@ file(MAKE_DIRECTORY "${_ff_build_dir}" "${_omw_ff_prefix}/include")
 
 ExternalProject_Add(ffmpeg_ext
 	URL https://github.com/FFmpeg/FFmpeg/archive/refs/tags/${OMW_FFMPEG_VERSION}.tar.gz
-	URL_HASH SHA256=6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9
+	URL_HASH SHA256=0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd
 	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 	SOURCE_DIR "${_ff_src_dir}"
 	BINARY_DIR "${_ff_build_dir}"

@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -33,6 +34,65 @@ int fail(std::string* error, int code, const std::string& message) {
 	if (error) *error = message;
 	return code;
 }
+
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
+bool resize_game_window(SDL_Window* window, int width, int height) {
+	if (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) {
+		if (!SDL_RestoreWindow(window) || !SDL_SyncWindow(window)) return false;
+	}
+	const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+	SDL_Rect usable{};
+	if (!SDL_GetDisplayUsableBounds(display, &usable)) return SDL_SetWindowSize(window, width, height);
+
+	int top = 0, left = 0, bottom = 0, right = 0;
+	SDL_GetWindowBordersSize(window, &top, &left, &bottom, &right);
+	const int max_width = std::max(1, usable.w - left - right);
+	const int max_height = std::max(1, usable.h - top - bottom);
+	// Fit both dimensions together so the renderer does not have to add bars after a one-axis clamp.
+	const auto fit = [width, height](int available_width, int available_height) {
+		const double scale = std::min({1.0, static_cast<double>(available_width) / width, static_cast<double>(available_height) / height});
+		return SDL_Point{std::max(1, static_cast<int>(std::lround(width * scale))),
+						 std::max(1, static_cast<int>(std::lround(height * scale)))};
+	};
+	auto size = fit(max_width, max_height);
+	if (!SDL_SetWindowSize(window, size.x, size.y)) return false;
+	// Some window managers reserve space for decorations even when SDL cannot report their size.
+	if ((size.x != width || size.y != height) && SDL_SyncWindow(window)) {
+		int actual_width = 0, actual_height = 0;
+		if (SDL_GetWindowSize(window, &actual_width, &actual_height) && actual_width > 0 && actual_height > 0 &&
+			(actual_width < size.x || actual_height < size.y)) {
+			size = fit(std::min(actual_width, size.x), std::min(actual_height, size.y));
+			if (!SDL_SetWindowSize(window, size.x, size.y)) return false;
+		}
+	}
+
+	int x = 0, y = 0;
+	if (SDL_GetWindowPosition(window, &x, &y)) {
+		const int target_x = std::clamp(x, usable.x + left, usable.x + left + max_width - size.x);
+		const int target_y = std::clamp(y, usable.y + top, usable.y + top + max_height - size.y);
+		if (target_x != x || target_y != y) SDL_SetWindowPosition(window, target_x, target_y);
+	}
+	return true;
+}
+
+void apply_window_config(SDL_Window* window, AppState& app) {
+	bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+	if (const auto it = app.config.find("FullScreen"); it != app.config.end() && fullscreen != (it->second != 0)) {
+		if (SDL_SetWindowFullscreen(window, it->second != 0) && SDL_SyncWindow(window))
+			fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+		else
+			std::fprintf(stderr, "cannot change fullscreen mode: %s\n", SDL_GetError());
+	}
+	app.full_screen = fullscreen;
+	// Keep the requested windowed size until we leave fullscreen.
+	if (!fullscreen && app.window.resize_pending) {
+		if (resize_game_window(window, app.window.width, app.window.height))
+			app.window.resize_pending = false;
+		else
+			std::fprintf(stderr, "cannot resize game window: %s\n", SDL_GetError());
+	}
+}
+#endif
 
 } // namespace
 
@@ -81,6 +141,7 @@ int run_session(const RunOptions& opt, std::string* error) {
 	// (the window, renderer and audio device stay; the stage and the script VM are rebuilt, the save files carry the state over).
 	int frame = 0;
 	bool reboot = true;
+	WindowConfig window_config;
 	while (reboot) {
 		reboot = false;
 		Stage stage;
@@ -89,6 +150,12 @@ int run_session(const RunOptions& opt, std::string* error) {
 		host.renderer = &renderer;
 		host.audio = &audio;
 		host.files = &files;
+		host.app.window = window_config;
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
+		host.app.full_screen = (SDL_GetWindowFlags(gpu.window) & SDL_WINDOW_FULLSCREEN) != 0;
+		host.app.config["FullScreen"] = host.app.full_screen;
+		host.apply_window_config = [&](AppState& app) { apply_window_config(gpu.window, app); };
+#endif
 		host.enable_discovery();
 		host.verbose = opt.trace;
 		if (files.legacy()) host.color_scale = 1000.f;
@@ -198,6 +265,7 @@ int run_session(const RunOptions& opt, std::string* error) {
 
 		if (host.app.reboot && !input.quit && (opt.frames < 0 || frame < opt.frames)) {
 			std::printf("[app] rebooting (frame %d)\n", frame);
+			window_config = host.app.window;
 			reboot = true;
 			continue; // the stage and the VM are destroyed here, while the renderer and audio still exist
 		}

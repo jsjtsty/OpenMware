@@ -4,11 +4,11 @@ Everything third-party is fetched as source by CMake and compiled with the proje
 
 | Library | How | Trimmed to |
 | --- | --- | --- |
-| SDL3 3.4.18 | FetchContent, static (shared `libSDL3.so` on Android) | no joystick/haptic/camera/sensor/tray/dialog/renderer/OpenGL, no tests/examples/install |
+| SDL3 3.4.22 | FetchContent, static (shared `libSDL3.so` on Android) | no joystick/haptic/camera/sensor/tray/dialog/renderer/OpenGL, no tests/examples/install |
 | zstd 1.5.7 | FetchContent, static | decompressor only |
 | libwebp 1.6.0 | FetchContent, static | decoder only, no utilities |
-| stb | FetchContent, headers | image, truetype, vorbis |
-| FFmpeg n9.0.2 | ExternalProject (configure + make), **shared** (LGPL; `-DOMW_FFMPEG_SHARED=OFF` for a private static build), see [third-party.md](third-party.md) | ASF demuxer, WMV3/VC-1 and WMA2/WMA Pro decoders, swscale, swresample |
+| stb 6b5799b | FetchContent, headers | image, truetype, vorbis |
+| FFmpeg n9.1 | ExternalProject (configure + make), **shared** (LGPL; `-DOMW_FFMPEG_SHARED=OFF` for a private static build), see [third-party.md](third-party.md) | ASF demuxer, WMV3/VC-1 and WMA2/WMA Pro decoders, swscale, swresample |
 
 Versions and SHA-256 hashes are in `cmake/Dependencies.cmake` and `cmake/FFmpeg.cmake`. The first configure needs network access.
 
