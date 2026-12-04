@@ -256,7 +256,7 @@ void InputState::poll(SDL_Window* window, int game_w, int game_h, float dt_ms) {
 		}
 	}
 
-	// window pixels -> game pixels (the game frame is letterboxed into the window)
+	// SDL mouse positions and window sizes use window coordinates, including on Retina.
 	int ww = 0, wh = 0;
 	float mx = 0, my = 0;
 	SDL_GetMouseState(&mx, &my);

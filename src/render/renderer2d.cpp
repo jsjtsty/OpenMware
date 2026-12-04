@@ -7,6 +7,7 @@
 #include "render/image.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -82,10 +83,29 @@ bool Renderer2D::init(GpuContext& gpu, const GameFiles& files, std::string* erro
 	ti.type = SDL_GPU_TEXTURETYPE_2D;
 	ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 	ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-	{ // supersampling factor: enough texture pixels for the biggest display (the window can be dragged anywhere), 1..4
+	{
+#ifdef SDL_PLATFORM_MACOS
+		// Text and capture textures share a fixed scale for the session. Size them for the largest
+		// game viewport across the connected displays so moving the window preserves sharpness.
+		int pixel_w = 0, pixel_h = 0;
+		SDL_GetWindowSizeInPixels(gpu.window, &pixel_w, &pixel_h);
+		float scale = std::min(static_cast<float>(pixel_w) / Stage::kWidth, static_cast<float>(pixel_h) / Stage::kHeight);
+		int count = 0;
+		SDL_DisplayID* displays = SDL_GetDisplays(&count);
+		for (int i = 0; i < count; ++i) {
+			if (const auto* mode = SDL_GetDesktopDisplayMode(displays[i])) {
+				const float viewport = std::min(static_cast<float>(mode->w) / Stage::kWidth,
+												static_cast<float>(mode->h) / Stage::kHeight);
+				scale = std::max(scale, viewport * mode->pixel_density);
+			}
+		}
+		SDL_free(displays);
+		ss_ = std::clamp(static_cast<int>(std::ceil(scale > 0.f ? scale : 2.f)), 1, 4);
+#else
 		int h = Stage::kHeight * 2;
 		if (const SDL_DisplayMode* dm = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(gpu.window))) h = dm->h;
 		ss_ = std::clamp((h + Stage::kHeight - 1) / Stage::kHeight, 1, 4);
+#endif
 		if (const char* e = std::getenv("OMW_SS")) ss_ = std::clamp(std::atoi(e), 1, 4);
 	}
 	ti.width = Stage::kWidth * ss_;

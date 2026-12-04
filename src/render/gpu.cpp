@@ -25,7 +25,11 @@ bool GpuContext::init(const char* title, int width, int height, const std::files
 	else if (have & SDL_GPU_SHADERFORMAT_MSL) { format = SDL_GPU_SHADERFORMAT_MSL; format_ext = ".msl"; }
 	// Phones: the game is 16:9 only. SDL's Android code overrides the manifest's orientation for a resizable window, so ask it here.
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-	window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
+	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+#ifdef SDL_PLATFORM_MACOS
+	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+	window = SDL_CreateWindow(title, width, height, flags);
 	if (!window || !SDL_ClaimWindowForGPUDevice(device, window)) {
 		if (error) *error = SDL_GetError();
 		return false;
