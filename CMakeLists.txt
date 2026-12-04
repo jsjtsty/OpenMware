@@ -15,8 +15,7 @@ endif()
 option(OMW_BUILD_TOOLS "Build the developer tools" ${_omw_tools_default})
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
-find_package(ZLIB REQUIRED)
-include(cmake/Dependencies.cmake) # SDL3, zstd, FreeType, FFmpeg
+include(cmake/Dependencies.cmake) # SDL3, zstd, zlib-ng, FreeType, FFmpeg
 
 # Squirrel 2.2.4 fork (32/64-bit bytecode ABI selectable at runtime via sq_open_ex).
 add_subdirectory(third_party/squirrel2 EXCLUDE_FROM_ALL)

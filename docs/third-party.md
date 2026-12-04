@@ -4,10 +4,12 @@
 | --- | --- | --- |
 | SDL3 | zlib | statically linked (shared `libSDL3.so` on Android, as SDL's Java side requires) |
 | zstd | BSD-3-Clause (or GPLv2, chosen: BSD) | static |
-| zlib | zlib | raw DEFLATE for NPK2 and PNG coding in FFmpeg |
+| zlib-ng 2.3.3 | zlib | static, zlib-compatible API for NPK2, FreeType and FFmpeg |
 | FreeType 2.14.3 | FreeType License (FTL) | static, font metrics and rasterization |
 | Squirrel 2.2.4 | MIT | static, modified (`third_party/squirrel2`) |
 | FFmpeg n9.1 | **LGPL-2.1-or-later** | **dynamic libraries**, see below |
+
+The zlib-ng license is included as `licenses/zlib-ng-LICENSE.md`.
 
 ## FreeType
 

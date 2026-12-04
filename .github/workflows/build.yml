@@ -1,7 +1,7 @@
 name: Build
 
 # Builds the engine and the launchers for every platform (no game data is involved or shipped). All third-party code (SDL3,
-# zstd, FreeType, FFmpeg) is fetched as source and compiled by CMake, see cmake/Dependencies.cmake and cmake/FFmpeg.cmake;
+# zstd, zlib-ng, FreeType, FFmpeg) is fetched as source and compiled by CMake, see cmake/Dependencies.cmake and cmake/FFmpeg.cmake;
 # the shaders are the checked-in ones under shaders/prebuilt. The scripts do the real work, so every step can be run locally:
 #   windows  OpenMware.exe (Qt launcher) + openmware-player.exe; Vulkan + Direct3D 12   build: cmake -DOMW_BUILD_LAUNCHER=ON
 #   linux    openmware (Qt launcher) + openmware-player, Vulkan, tar.gz                  build: cmake + scripts/linux/package.sh
@@ -57,17 +57,6 @@ jobs:
           Rename-Item "$root/usr/bin/link.exe" link.exe.bak -ErrorAction SilentlyContinue
           "OMW_MSYS2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      # The MSVC build and FFmpeg's configure both need the same static zlib.
-      - name: Install zlib
-        shell: pwsh
-        run: |
-          vcpkg install zlib:x64-windows-static-md --vcpkg-root "$env:VCPKG_INSTALLATION_ROOT"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $zlib = Join-Path $env:VCPKG_INSTALLATION_ROOT "installed/x64-windows-static-md"
-          "ZLIB_ROOT=$zlib" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "INCLUDE=$zlib\include;$env:INCLUDE" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "LIB=$zlib\lib;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
       # The launcher (launcher/qt) uses Qt as shared libraries (LGPL); windeployqt copies them next to it.
       - uses: jurplel/install-qt-action@v4
         with:
@@ -93,7 +82,7 @@ jobs:
           Copy-Item build/*.dll $out   # FFmpeg (LGPL) stays a set of DLLs next to the program
           windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime "$out/OpenMware.exe"
           Copy-Item -Recurse build/ffmpeg-install/licenses "$out/licenses"
-          Copy-Item build/licenses/FreeType-FTL.txt "$out/licenses/"
+          Copy-Item build/licenses/* "$out/licenses/"
           Copy-Item launcher/qt/dist/QT-NOTICE.txt "$out/licenses/"
           Copy-Item docs/third-party.md "$out/licenses/THIRD-PARTY.md"
           # Windows GPUs take SPIR-V (Vulkan) or DXIL (Direct3D 12); both sets were copied next to the executable.
@@ -123,7 +112,7 @@ jobs:
       - name: Build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build nasm pkg-config zlib1g-dev qt6-base-dev libgl1-mesa-dev libvulkan-dev \
+          sudo apt-get install -y ninja-build nasm pkg-config qt6-base-dev libgl1-mesa-dev libvulkan-dev \
             libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
             libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libegl1-mesa-dev libdbus-1-dev \
             libudev-dev libwayland-dev libdecor-0-dev

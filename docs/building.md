@@ -1,12 +1,12 @@
 # Building
 
-CMake builds the pinned source dependencies and finds zlib in the platform SDK or build environment.
+CMake builds the dependencies from pinned source archives.
 
 | Library | How | Trimmed to |
 | --- | --- | --- |
 | SDL3 3.4.22 | FetchContent, static (shared `libSDL3.so` on Android) | no joystick/haptic/camera/sensor/tray/dialog/renderer/OpenGL, no tests/examples/install or bundled image codecs |
 | zstd 1.5.7 | FetchContent, static | decompressor only |
-| zlib | Platform SDK or development package | raw DEFLATE for NPK2 and PNG coding in FFmpeg |
+| zlib-ng 2.3.3 | FetchContent, static, zlib-compatible API | NPK2 raw DEFLATE, compressed fonts in FreeType and PNG coding in FFmpeg |
 | FreeType 2.14.3 | FetchContent, static | font metrics and outline rasterization |
 | FFmpeg n9.1 | ExternalProject (configure + make), **shared** (LGPL; `-DOMW_FFMPEG_SHARED=OFF` for a private static build), see [third-party.md](third-party.md) | ASF and Ogg demuxers, WMV3/VC-1, WMA2/WMA Pro, Vorbis, WebP, PNG and MJPEG decoders, PNG encoder, swscale and swresample |
 
@@ -19,8 +19,8 @@ cmake --build build
 
 ## Per platform
 
-* **Windows (MSVC)**: FFmpeg is configured by its own `configure` script, which needs a POSIX shell: install MSYS2 (`pacman -S make diffutils nasm`) and an MSVC-compatible zlib (for example `vcpkg install zlib:x64-windows-static-md`). Set `ZLIB_ROOT` to its prefix and add its include and library directories to `INCLUDE` and `LIB` for FFmpeg. Rename `usr\bin\link.exe` away so MSVC's linker wins, and run CMake from a VS developer prompt. `OMW_MSYS2_ROOT` overrides `C:\msys64`. Shortcut for experiments: `-DOMW_FFMPEG_ROOT=<prefix>` uses an existing FFmpeg instead (DLLs next to it are copied).
-* **Linux**: needs the usual SDL3 development packages (X11/Wayland, ALSA/Pulse, ...), zlib development headers and library, `make`, and `nasm` for the fast paths (optional); for the launcher also `qt6-base-dev`. `scripts/linux/package.sh build` makes `dist/OpenMware-linux-x64.tar.gz`.
+* **Windows (MSVC)**: FFmpeg is configured by its own `configure` script, which needs a POSIX shell: install MSYS2 (`pacman -S make diffutils nasm`). Rename `usr\bin\link.exe` away so MSVC's linker wins, and run CMake from a VS developer prompt. `OMW_MSYS2_ROOT` overrides `C:\msys64`. Shortcut for experiments: `-DOMW_FFMPEG_ROOT=<prefix>` uses an existing FFmpeg instead (DLLs next to it are copied). An external build must also use zlib-ng if its FFmpeg libraries are to avoid linking to system zlib.
+* **Linux**: needs the usual SDL3 development packages (X11/Wayland, ALSA/Pulse, ...), `make`, and `nasm` for the fast paths (optional); for the launcher also `qt6-base-dev`. `scripts/linux/package.sh build` makes `dist/OpenMware-linux-x64.tar.gz`.
 * **Qt launcher (Windows, Linux)**: add `-DOMW_BUILD_LAUNCHER=ON` (needs Qt 6.4+ Widgets, found through `CMAKE_PREFIX_PATH`/`Qt6_DIR`); on Windows run `windeployqt OpenMware.exe` to copy the Qt DLLs next to it. Qt stays dynamic (LGPL), see [third-party.md](third-party.md).
 * **macOS / iOS / Android**: use the scripts, they build the engine and the native launcher app around it: `scripts/apple/build.sh macos|ios` and `scripts/android/build.sh debug|release`. See [launchers.md](launchers.md).
 

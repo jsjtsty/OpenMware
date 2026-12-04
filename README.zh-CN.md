@@ -26,7 +26,7 @@
 
 ## 构建
 
-CMake 拉取并编译 SDL3、zstd、FreeType 和 FFmpeg，并使用平台 SDK 或构建环境提供的 zlib。
+CMake 拉取指定版本的 SDL3、zstd、zlib-ng、FreeType 和 FFmpeg 源码并编译。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

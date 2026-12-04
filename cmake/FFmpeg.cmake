@@ -39,13 +39,14 @@ set(_ff_make_vars "")
 # --- Target description -------------------------------------------------------------------------
 set(_ff_args
 	--disable-everything --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-network
-	--disable-autodetect --disable-debug ${_ff_linkage} --enable-pic
+	--disable-autodetect --disable-debug --pkg-config=false ${_ff_linkage} --enable-pic
 	--enable-avcodec --enable-avformat --enable-swscale --enable-swresample
 	--enable-zlib --enable-demuxer=asf,ogg --enable-parser=vc1
 	--enable-decoder=wmv3,vc1,wmapro,wmav2,vorbis,webp,png,mjpeg --enable-encoder=png
 	"--prefix=${_omw_ff_prefix}")
 
 set(_ff_pre "")
+set(_ff_platform_flags "")
 set(_ff_env "OMW_UNUSED=1")
 set(_ff_system_libs m)
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _ff_cpu)
@@ -77,9 +78,8 @@ if(ANDROID)
 elseif(IOS)
 	execute_process(COMMAND xcrun --sdk iphoneos --show-sdk-path OUTPUT_VARIABLE _ios_sdk OUTPUT_STRIP_TRAILING_WHITESPACE)
 	execute_process(COMMAND xcrun --sdk iphoneos --find clang OUTPUT_VARIABLE _ios_cc OUTPUT_STRIP_TRAILING_WHITESPACE)
-	set(_ios_flags "-arch arm64 -isysroot ${_ios_sdk} -miphoneos-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
-	list(APPEND _ff_args --enable-cross-compile --target-os=darwin --arch=arm64 "--cc=${_ios_cc}"
-		"--extra-cflags=${_ios_flags}" "--extra-ldflags=${_ios_flags}")
+	set(_ff_platform_flags "-arch arm64 -isysroot ${_ios_sdk} -miphoneos-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+	list(APPEND _ff_args --enable-cross-compile --target-os=darwin --arch=arm64 "--cc=${_ios_cc}")
 	set(_ff_x86 FALSE)
 	if(OMW_FFMPEG_SHARED)
 		list(APPEND _ff_args --install-name-dir=@rpath)
@@ -89,11 +89,10 @@ elseif(IOS)
 	set(_ff_pre "unset IPHONEOS_DEPLOYMENT_TARGET; export SDKROOT=\"$(xcrun --sdk macosx --show-sdk-path)\"")
 elseif(APPLE)
 	execute_process(COMMAND xcrun --show-sdk-path OUTPUT_VARIABLE _mac_sdk OUTPUT_STRIP_TRAILING_WHITESPACE)
-	set(_mac_flags "-arch ${_ff_cpu} -isysroot ${_mac_sdk}")
+	set(_ff_platform_flags "-arch ${_ff_cpu} -isysroot ${_mac_sdk}")
 	if(CMAKE_OSX_DEPLOYMENT_TARGET)
-		string(APPEND _mac_flags " -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+		string(APPEND _ff_platform_flags " -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
 	endif()
-	list(APPEND _ff_args "--extra-cflags=${_mac_flags}" "--extra-ldflags=${_mac_flags}")
 	list(APPEND _ff_system_libs "-framework CoreFoundation" "-framework Security")
 	if(OMW_FFMPEG_SHARED)
 		list(APPEND _ff_args --install-name-dir=@rpath)
@@ -148,6 +147,21 @@ else()
 endif()
 
 omw_msys_path(_ff_prefix_sh "${_omw_ff_prefix}")
+
+# Stage the static compatibility library where FFmpeg's -lz probe will find it first.
+# FFmpeg probes z.lib first on MSVC, while zlib-ng builds zlibstatic.lib.
+string(SHA256 _ff_config_hash
+	"${_ff_args};${_ff_pre};${_ff_env};${_ff_platform_flags};${OMW_ZLIB_NG_VERSION};${zlib_BINARY_DIR}")
+string(SUBSTRING "${_ff_config_hash}" 0 12 _ff_config_id)
+set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}-${_ff_config_id}")
+omw_msys_path(_ff_build_sh "${_ff_build_dir}")
+if(MSVC)
+	set(_ff_zlib_name "z.lib")
+else()
+	set(_ff_zlib_name "${CMAKE_STATIC_LIBRARY_PREFIX}z${CMAKE_STATIC_LIBRARY_SUFFIX}")
+endif()
+list(APPEND _ff_args "--extra-cflags=${_ff_platform_flags} -I${zlib_BINARY_DIR}"
+	"--extra-ldflags=${_ff_platform_flags} -L${_ff_build_dir}/zlib-ng")
 set(_ff_quoted "")
 foreach(_a IN LISTS _ff_args)
 	if(WIN32 AND _a MATCHES "^--prefix=(.*)$")
@@ -158,16 +172,16 @@ foreach(_a IN LISTS _ff_args)
 	string(APPEND _ff_quoted " '${_a}'")
 endforeach()
 
-# Keep generated headers and object files with the source version and configure options that produced them.
-string(SHA256 _ff_config_hash "${_ff_args};${_ff_pre};${_ff_env}")
-string(SUBSTRING "${_ff_config_hash}" 0 12 _ff_config_id)
-set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}-${_ff_config_id}")
 set(_ff_script "${CMAKE_BINARY_DIR}/ffmpeg_build.sh")
-omw_msys_path(_ff_build_sh "${_ff_build_dir}")
-file(WRITE "${_ff_script}"
+file(GENERATE OUTPUT "${_ff_script}" CONTENT
 "set -e
 ${_ff_pre}
 cd '${_ff_build_sh}'
+mkdir -p zlib-ng
+if ! cmp -s \"\$2\" 'zlib-ng/${_ff_zlib_name}'; then
+  if [ -f config.h ]; then make clean ${_ff_make_vars}; fi
+  cp \"\$2\" 'zlib-ng/${_ff_zlib_name}'
+fi
 if [ ! -f config.h ]; then
   \"\$1/configure\"${_ff_quoted} || { echo '--- ffbuild/config.log (tail) ---'; tail -n 80 ffbuild/config.log; echo 'PATH='\"\$PATH\"; exit 1; }
 fi
@@ -218,10 +232,12 @@ ExternalProject_Add(ffmpeg_ext
 	SOURCE_DIR "${_ff_src_dir}"
 	BINARY_DIR "${_ff_build_dir}"
 	CONFIGURE_COMMAND ""
-	BUILD_COMMAND ${CMAKE_COMMAND} -E env ${_ff_env} "${_omw_sh}" ${_omw_sh_args} "${_ff_script_sh}" "${_ff_src_sh}"
+	DEPENDS zlib-ng
+	BUILD_COMMAND ${CMAKE_COMMAND} -E env ${_ff_env} "${_omw_sh}" ${_omw_sh_args} "${_ff_script_sh}" "${_ff_src_sh}" $<TARGET_FILE:zlib-ng>
 	INSTALL_COMMAND ""
 	BUILD_BYPRODUCTS ${_ff_byproducts}
 	USES_TERMINAL_BUILD TRUE)
+ExternalProject_Add_StepDependencies(ffmpeg_ext build "${_ff_script}" "$<TARGET_FILE:zlib-ng>")
 
 target_include_directories(omw_ffmpeg INTERFACE "${_omw_ff_prefix}/include")
 add_dependencies(omw_ffmpeg ffmpeg_ext)

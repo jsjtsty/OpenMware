@@ -61,7 +61,7 @@
     <string name="about_body">OpenMware is an open-source engine that runs the original data of supported visual novels. It contains no game data. Use it only with a copy you own.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_licenses">Open-source licenses</string>
-    <string name="about_licenses_body">SDL3 (zlib), zstd (BSD), zlib (zlib), FreeType (FTL), Squirrel (MIT) and FFmpeg (LGPL 2.1+, shipped as separate libraries that can be replaced).</string>
+    <string name="about_licenses_body">SDL3 (zlib), zstd (BSD), zlib-ng (zlib), FreeType (FTL), Squirrel (MIT) and FFmpeg (LGPL 2.1+, shipped as separate libraries that can be replaced).</string>
 
     <string name="more_options">More options</string>
     <string name="about_tagline">A game engine for supported visual novels</string>
