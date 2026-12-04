@@ -5,9 +5,13 @@
 | SDL3 | zlib | statically linked (shared `libSDL3.so` on Android, as SDL's Java side requires) |
 | zstd | BSD-3-Clause (or GPLv2, chosen: BSD) | static |
 | zlib | zlib | raw DEFLATE for NPK2 and PNG decoding in FFmpeg |
-| stb | public domain / MIT | font rasterization |
+| FreeType 2.14.3 | FreeType License (FTL) | static, font metrics and rasterization |
 | Squirrel 2.2.4 | MIT | static, modified (`third_party/squirrel2`) |
 | FFmpeg n9.1 | **LGPL-2.1-or-later** | **dynamic libraries**, see below |
+
+## FreeType
+
+OpenMware uses the work of [The FreeType Project](https://freetype.org) for font rendering. The FreeType License is included as `licenses/FreeType-FTL.txt`.
 
 ## FFmpeg (LGPL)
 

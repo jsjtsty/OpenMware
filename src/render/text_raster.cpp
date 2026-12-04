@@ -1,20 +1,51 @@
 #include "render/text_raster.h"
 
-#define STB_TRUETYPE_IMPLEMENTATION
-#include <stb_truetype.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include FT_ADVANCES_H
+#include FT_TRUETYPE_TABLES_H
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
-#include <cmath>
-#include <cstring>
+#include <limits>
 
 namespace omw {
 
+struct FontLibrary::Backend {
+	FT_Library library = nullptr;
+
+	Backend() { FT_Init_FreeType(&library); }
+	~Backend() { if (library) FT_Done_FreeType(library); }
+};
+
 struct FontFace {
-	std::vector<uint8_t> data;
-	stbtt_fontinfo info{};
-	bool ok = false;
+	std::vector<uint8_t> data; // FreeType reads the font in place for the lifetime of the face.
+	FT_Face face = nullptr;
+	int ascent = 0, descent = 0;
+	FT_F26Dot6 raster_size = 0;
+
+	~FontFace() { if (face) FT_Done_Face(face); }
+
+	bool open(FT_Library library) {
+		if (!library || data.empty() || data.size() > static_cast<size_t>(std::numeric_limits<FT_Long>::max()) ||
+			FT_New_Memory_Face(library, data.data(), static_cast<FT_Long>(data.size()), 0, &face)) return false;
+
+		// Use hhea for baseline metrics and keep the script's size in pixels per em.
+		const auto* hhea = static_cast<const TT_HoriHeader*>(FT_Get_Sfnt_Table(face, FT_SFNT_HHEA));
+		ascent = hhea ? hhea->Ascender : face->ascender;
+		descent = hhea ? hhea->Descender : face->descender;
+		if (FT_IS_SCALABLE(face) && face->units_per_EM > 0 && ascent > descent && !FT_Select_Charmap(face, FT_ENCODING_UNICODE))
+			return true;
+
+		FT_Done_Face(face);
+		face = nullptr;
+		return false;
+	}
+
+	float units_to_pixels(float height) const { return height / static_cast<float>(face->units_per_EM); }
 };
 
 namespace {
@@ -86,32 +117,24 @@ bool no_line_start(uint32_t cp) {
 }
 
 float advance_of(const FontEntry& f, uint32_t cp) {
-	if (!f.face || !f.face->ok) return f.size;
-	const float scale = stbtt_ScaleForMappingEmToPixels(&f.face->info, f.size);
-	int adv = 0, lsb = 0;
-	stbtt_GetCodepointHMetrics(&f.face->info, static_cast<int>(cp), &adv, &lsb);
-	return adv * scale;
+	if (!f.face || !f.face->face) return f.size;
+	FT_Fixed advance = 0;
+	const FT_Face face = f.face->face;
+	if (FT_Get_Advance(face, FT_Get_Char_Index(face, cp), FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING, &advance)) return f.size;
+	return static_cast<float>(advance) * f.face->units_to_pixels(f.size);
 }
 
 float descent_of(const FontEntry& f) { // distance from the baseline to the lowest glyph edge
-	if (!f.face || !f.face->ok) return f.size * 0.12f;
-	const float scale = stbtt_ScaleForMappingEmToPixels(&f.face->info, f.size);
-	int a = 0, d = 0, g = 0;
-	stbtt_GetFontVMetrics(&f.face->info, &a, &d, &g);
-	return -d * scale;
+	return f.face && f.face->face ? -f.face->descent * f.face->units_to_pixels(f.size) : f.size * 0.12f;
 }
 
 float ascent_of(const FontEntry& f) {
-	if (!f.face || !f.face->ok) return f.size * 0.88f;
-	const float scale = stbtt_ScaleForMappingEmToPixels(&f.face->info, f.size);
-	int a = 0, d = 0, g = 0;
-	stbtt_GetFontVMetrics(&f.face->info, &a, &d, &g);
-	return a * scale;
+	return f.face && f.face->face ? f.face->ascent * f.face->units_to_pixels(f.size) : f.size * 0.88f;
 }
 
 } // namespace
 
-FontLibrary::FontLibrary() = default;
+FontLibrary::FontLibrary() : backend_(std::make_unique<Backend>()) {}
 FontLibrary::~FontLibrary() = default;
 
 void FontLibrary::register_font(const std::string& name, const std::string& family, float size) { fonts_[name] = {family, size}; }
@@ -132,14 +155,16 @@ FontFace* FontLibrary::face_for_family(const std::string& family) {
 	auto it = faces_.find(best_path);
 	if (it != faces_.end()) return it->second.get();
 	auto face = std::make_unique<FontFace>();
-	bool loaded = files_ && files_->read(best_path, face->data);
-	if (!loaded) { // the game does not ship it: a CJK font of the host
-		if (const char* env = std::getenv("OMW_FONT")) loaded = read_disk_file(env, face->data);
-		for (size_t i = 0; !loaded && i < sizeof(kSystemFontFiles) / sizeof(kSystemFontFiles[0]); i++) loaded = read_disk_file(kSystemFontFiles[i], face->data);
-	}
-	if (loaded) {
-		const int off = stbtt_GetFontOffsetForIndex(face->data.data(), 0);
-		face->ok = stbtt_InitFont(&face->info, face->data.data(), off) != 0;
+	const auto load_disk_face = [&](const char* path) {
+		return read_disk_file(path, face->data) && face->open(backend_->library);
+	};
+	bool loaded = files_ && files_->read(best_path, face->data) && face->open(backend_->library);
+	if (!loaded) {
+		if (const char* env = std::getenv("OMW_FONT")) loaded = load_disk_face(env);
+		for (const char* path : kSystemFontFiles) {
+			if (loaded) break;
+			loaded = load_disk_face(path);
+		}
 	}
 	FontFace* raw = face.get();
 	faces_[best_path] = std::move(face);
@@ -168,7 +193,7 @@ TextLayout layout_text(const std::vector<TextRun>& runs, const TextStyle& st) {
 	const float base_dy = has_ruby ? std::max(0.f, ruby_h + st.ruby_offset) : 0.f; // top of the base glyph box inside a line
 	const float pitch = base_dy + size + st.row_space;
 	const float limit = st.field_w > 0 ? static_cast<float>(st.field_w) : 1e9f;
-	const float asc = ascent_of(st.font), ruby_asc = ascent_of(st.ruby_font);
+	const float asc = ascent_of(st.font), desc = descent_of(st.font), ruby_asc = ascent_of(st.ruby_font);
 
 	float x = 0, line_top = 0;
 	bool line_empty = true;
@@ -251,11 +276,11 @@ TextLayout layout_text(const std::vector<TextRun>& runs, const TextStyle& st) {
 			ruby_index++;
 		}
 	}
-	out.height = line_top + (line_empty ? 0.f : std::max(pitch, base_dy + asc + descent_of(st.font))); // negative row spacing must not clip the glyphs
+	out.height = line_top + (line_empty ? 0.f : std::max(pitch, base_dy + asc + desc)); // negative row spacing must not clip the glyphs
 	if (!out.glyphs.empty()) { // text that ends with a line break must still keep the descent of its last glyph row
 		float bottom = 0;
 		for (const LaidGlyph& g : out.glyphs)
-			if (!g.ruby) bottom = std::max(bottom, g.baseline + descent_of(st.font));
+			if (!g.ruby) bottom = std::max(bottom, g.baseline + desc);
 		out.height = std::max(out.height, bottom);
 	}
 
@@ -291,25 +316,39 @@ void over(uint8_t* px, const float rgb[3], float a) {
 	px[3] = static_cast<uint8_t>(std::clamp(oa, 0.f, 1.f) * 255.f + 0.5f);
 }
 
-void draw_glyph(const LaidGlyph& g, float ox, float oy, const float rgb[3], float alpha, int w, int h, float k, std::vector<uint8_t>& rgba) {
-	if (!g.face || !g.face->ok) return;
-	const float scale = stbtt_ScaleForMappingEmToPixels(&g.face->info, g.size * k);
-	int x0, y0, x1, y1;
-	stbtt_GetCodepointBitmapBox(&g.face->info, static_cast<int>(g.cp), scale, scale, &x0, &y0, &x1, &y1);
-	const int gw = x1 - x0, gh = y1 - y0;
-	if (gw <= 0 || gh <= 0) return;
-	std::vector<uint8_t> cov(static_cast<size_t>(gw) * gh);
-	stbtt_MakeCodepointBitmap(&g.face->info, cov.data(), gw, gh, gw, scale, scale, static_cast<int>(g.cp));
-	const int px0 = static_cast<int>(std::floor((g.x + ox) * k)) + x0;
-	const int py0 = static_cast<int>(std::floor((g.baseline + oy) * k)) + y0;
+FT_GlyphSlot rasterized_glyph(const LaidGlyph& g, float scale) {
+	if (!g.face || !g.face->face) return nullptr;
+	auto& font = *g.face;
+	const double em_size = static_cast<double>(g.size) * scale;
+	if (!std::isfinite(em_size) || em_size <= 0.0 || em_size > 65535.0) return nullptr;
+	const auto size = static_cast<FT_F26Dot6>(std::max(1L, std::lround(em_size * 64.0)));
+	if (size != font.raster_size) {
+		if (FT_Set_Char_Size(font.face, 0, size, 72, 72)) return nullptr;
+		font.raster_size = size;
+	}
+	// Unhinted grayscale outlines keep the same logical layout at every supersampling factor.
+	if (FT_Load_Char(font.face, g.cp, FT_LOAD_RENDER | FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP)) return nullptr;
+	auto* glyph = font.face->glyph;
+	return glyph->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY && glyph->bitmap.buffer ? glyph : nullptr;
+}
+
+void draw_glyph(const LaidGlyph& g, FT_GlyphSlot glyph, float ox, float oy, const float rgb[3], float alpha,
+				int w, int h, float k, std::vector<uint8_t>& rgba) {
+	const FT_Bitmap& bitmap = glyph->bitmap;
+	const int gw = static_cast<int>(bitmap.width), gh = static_cast<int>(bitmap.rows);
+	const int px0 = static_cast<int>(std::floor((g.x + ox) * k)) + glyph->bitmap_left;
+	const int py0 = static_cast<int>(std::floor((g.baseline + oy) * k)) - glyph->bitmap_top;
+	const float opacity = alpha / std::max(1, bitmap.num_grays - 1);
+	const auto* first_row = bitmap.pitch < 0 ? bitmap.buffer - static_cast<std::ptrdiff_t>(bitmap.pitch) * (gh - 1)
+											  : bitmap.buffer;
 	for (int y = 0; y < gh; y++) {
 		const int py = py0 + y;
 		if (py < 0 || py >= h) continue;
+		const auto* row = first_row + static_cast<std::ptrdiff_t>(bitmap.pitch) * y;
 		for (int x = 0; x < gw; x++) {
 			const int px = px0 + x;
 			if (px < 0 || px >= w) continue;
-			const float a = cov[static_cast<size_t>(y) * gw + x] / 255.f * alpha;
-			over(&rgba[(static_cast<size_t>(py) * w + px) * 4], rgb, a);
+			over(&rgba[(static_cast<size_t>(py) * w + px) * 4], rgb, row[x] * opacity);
 		}
 	}
 }
@@ -324,14 +363,19 @@ void rasterize_text(const TextLayout& layout, const TextStyle& st, int visible, 
 		static const float dirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
 		for (const LaidGlyph& g : layout.glyphs) {
 			if (!shown(g)) continue;
-			for (const auto& d : dirs) draw_glyph(g, d[0] * gap, d[1] * gap, st.shadow_color, st.shadow_power * 0.5f, w, h, k, rgba);
+			const auto glyph = rasterized_glyph(g, k);
+			if (!glyph) continue;
+			for (const auto& d : dirs)
+				draw_glyph(g, glyph, d[0] * gap, d[1] * gap, st.shadow_color, st.shadow_power * 0.5f, w, h, k, rgba);
 		}
 	}
-	for (const LaidGlyph& g : layout.glyphs)
-		if (shown(g)) {
-			const auto it = g.ruby ? st.char_color.end() : st.char_color.find(g.index);
-			draw_glyph(g, 0, 0, it != st.char_color.end() ? it->second.data() : st.color, 1.f, w, h, k, rgba);
-		}
+	for (const LaidGlyph& g : layout.glyphs) {
+		if (!shown(g)) continue;
+		const auto glyph = rasterized_glyph(g, k);
+		if (!glyph) continue;
+		const auto it = g.ruby ? st.char_color.end() : st.char_color.find(g.index);
+		draw_glyph(g, glyph, 0, 0, it != st.char_color.end() ? it->second.data() : st.color, 1.f, w, h, k, rgba);
+	}
 }
 
 } // namespace omw

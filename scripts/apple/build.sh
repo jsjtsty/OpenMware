@@ -41,6 +41,7 @@ cp -R "$framework" "$stage/mware.framework"
 find -E "$build/ffmpeg-install/lib" -maxdepth 1 -regex '.*/lib[a-z]+\.[0-9]+\.dylib' -exec cp -L {} "$stage/ffmpeg/" \;
 cp -R "$build/shaders/." "$stage/shaders/"
 cp "$build"/ffmpeg-install/licenses/* "$stage/licenses/"
+cp "$build/licenses/FreeType-FTL.txt" "$stage/licenses/"
 cp "$root/docs/third-party.md" "$stage/licenses/THIRD-PARTY.md"
 if [ "$platform" = macos ]; then cp "$build/openmware-player" "$stage/player/"; fi
 

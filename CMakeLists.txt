@@ -16,7 +16,7 @@ option(OMW_BUILD_TOOLS "Build the developer tools" ${_omw_tools_default})
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 find_package(ZLIB REQUIRED)
-include(cmake/Dependencies.cmake) # SDL3, zstd, stb, FFmpeg
+include(cmake/Dependencies.cmake) # SDL3, zstd, FreeType, FFmpeg
 
 # Squirrel 2.2.4 fork (32/64-bit bytecode ABI selectable at runtime via sq_open_ex).
 add_subdirectory(third_party/squirrel2 EXCLUDE_FROM_ALL)
@@ -55,8 +55,8 @@ target_include_directories(omw_video PUBLIC src)
 target_link_libraries(omw_video PUBLIC omw_audio omw_ffmpeg)
 
 add_library(omw_render STATIC src/render/gpu.cpp src/render/renderer2d.cpp src/render/image.cpp src/render/text_raster.cpp)
-target_include_directories(omw_render PUBLIC src PRIVATE ${STB_INCLUDE_DIRS})
-target_link_libraries(omw_render PUBLIC omw_game SDL3::SDL3 PRIVATE omw_ffmpeg)
+target_include_directories(omw_render PUBLIC src)
+target_link_libraries(omw_render PUBLIC omw_game SDL3::SDL3 PRIVATE freetype omw_ffmpeg)
 
 if(OMW_BUILD_TOOLS)
 	add_executable(gpu_demo apps/gpu_demo.cpp)

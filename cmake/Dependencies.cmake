@@ -47,15 +47,20 @@ FetchContent_Declare(zstd
 	SOURCE_SUBDIR build/cmake
 	EXCLUDE_FROM_ALL)
 
-# --- stb: header-only (TrueType rasterising) ----------------------------
-FetchContent_Declare(stb
-	URL https://github.com/nothings/stb/archive/6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz
-	URL_HASH SHA256=87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+# --- FreeType: font metrics and outline rasterization for the script text API ----------------------
+foreach(_opt FT_DISABLE_BZIP2 FT_DISABLE_PNG FT_DISABLE_HARFBUZZ FT_DISABLE_BROTLI)
+	set(${_opt} ON CACHE BOOL "" FORCE)
+endforeach()
+set(FT_REQUIRE_ZLIB ON CACHE BOOL "" FORCE)
+FetchContent_Declare(freetype
+	URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-14-3
+	URL_HASH SHA256=dc49de6b01a266eef4876a4dd34d9842c475d3e28ff2eff63bd2fb760ab56261
+	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+	EXCLUDE_FROM_ALL)
 
-FetchContent_MakeAvailable(SDL3 zstd stb)
+FetchContent_MakeAvailable(SDL3 zstd freetype)
+configure_file("${freetype_SOURCE_DIR}/docs/FTL.TXT" "${CMAKE_BINARY_DIR}/licenses/FreeType-FTL.txt" COPYONLY)
 
-set(STB_INCLUDE_DIRS "${stb_SOURCE_DIR}")
 if(NOT TARGET zstd::libzstd_static)
 	add_library(zstd::libzstd_static ALIAS libzstd_static)
 endif()

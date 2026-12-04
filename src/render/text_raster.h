@@ -31,6 +31,8 @@ public:
 	FontEntry lookup(const std::string& name);
 
 private:
+	struct Backend;
+	std::unique_ptr<Backend> backend_; // destroyed after the faces
 	FontFace* face_for_family(const std::string& family);
 	const GameFiles* files_ = nullptr;
 	std::map<std::string, std::unique_ptr<FontFace>> faces_;       // by file path
