@@ -59,6 +59,12 @@ FetchContent_Declare(freetype
 	EXCLUDE_FROM_ALL)
 
 FetchContent_MakeAvailable(SDL3 zstd freetype)
+# FFmpeg handles image decoding and PNG output, so omit SDL's bundled stb_image and PNG writer.
+foreach(_sdl_target SDL3-static SDL3-shared)
+	if(TARGET ${_sdl_target})
+		target_compile_definitions(${_sdl_target} PRIVATE SDL_DISABLE_STB)
+	endif()
+endforeach()
 configure_file("${freetype_SOURCE_DIR}/docs/FTL.TXT" "${CMAKE_BINARY_DIR}/licenses/FreeType-FTL.txt" COPYONLY)
 
 if(NOT TARGET zstd::libzstd_static)

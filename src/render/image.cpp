@@ -2,6 +2,8 @@
 
 #include "media/ffmpeg_ptr.h"
 
+#include <SDL3/SDL_error.h>
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/imgutils.h>
@@ -9,6 +11,8 @@ extern "C" {
 }
 
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <utility>
 
@@ -55,6 +59,38 @@ bool decode_image(const std::vector<uint8_t>& file, Image& out) {
 		return false;
 	out = std::move(image);
 	return true;
+}
+
+bool save_rgba_png(const std::string& path, const void* pixels, int width, int height, int pitch) {
+	if (!pixels || width <= 0 || height <= 0 || width > std::numeric_limits<int>::max() / 4 || pitch < width * 4)
+		return SDL_SetError("Invalid RGBA source for PNG");
+
+	const AVCodec* encoder = avcodec_find_encoder(AV_CODEC_ID_PNG);
+	if (!encoder) return SDL_SetError("FFmpeg PNG encoder is unavailable");
+
+	ffmpeg::Ptr<AVCodecContext, avcodec_free_context> codec(avcodec_alloc_context3(encoder));
+	ffmpeg::Ptr<AVFrame, av_frame_free> frame(av_frame_alloc());
+	ffmpeg::Ptr<AVPacket, av_packet_free> packet(av_packet_alloc());
+	if (!codec || !frame || !packet) return SDL_SetError("Cannot allocate FFmpeg PNG encoder buffers");
+
+	codec->width = frame->width = width;
+	codec->height = frame->height = height;
+	codec->pix_fmt = AV_PIX_FMT_RGBA;
+	frame->format = AV_PIX_FMT_RGBA;
+	codec->time_base = {1, 1};
+	codec->compression_level = 6;
+	if (avcodec_open2(codec.get(), encoder, nullptr) < 0 || av_frame_get_buffer(frame.get(), 0) < 0)
+		return SDL_SetError("Cannot initialize FFmpeg PNG encoder");
+	av_image_copy_plane(frame->data[0], frame->linesize[0], static_cast<const uint8_t*>(pixels), pitch, width * 4, height);
+	if (avcodec_send_frame(codec.get(), frame.get()) < 0 || avcodec_receive_packet(codec.get(), packet.get()) < 0)
+		return SDL_SetError("FFmpeg could not encode PNG");
+
+	// Use the working directory for relative thumbnail paths, including on Android.
+	std::ofstream out(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
+	if (!out) return SDL_SetError("Cannot open PNG output: %s", path.c_str());
+	out.write(reinterpret_cast<const char*>(packet->data), packet->size);
+	out.close();
+	return out ? true : SDL_SetError("Cannot write PNG output: %s", path.c_str());
 }
 
 } // namespace omw

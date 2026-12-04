@@ -1,6 +1,7 @@
 // gpu_demo: opens a 1024x576 window and draws two procedural sprites through the recovered sprite vertex shader.
 #include "render/blend.h"
 #include "render/gpu.h"
+#include "render/image.h"
 
 #include <cmath>
 #include <cstdio>
@@ -151,11 +152,10 @@ int main(int argc, char** argv) {
 		SDL_WaitForGPUFences(gpu.device, true, &fence, 1);
 		SDL_ReleaseGPUFence(gpu.device, fence);
 		void* data = SDL_MapGPUTransferBuffer(gpu.device, tb, false);
-		SDL_Surface* surf = SDL_CreateSurfaceFrom(1024, 576, SDL_PIXELFORMAT_RGBA32, data, 1024 * 4);
-		const bool ok = SDL_SavePNG(surf, argv[3]);
+		const bool ok = save_rgba_png(argv[3], data, 1024, 576, 1024 * 4);
 		std::printf("saved %s: %s\n", argv[3], ok ? "ok" : SDL_GetError());
-		SDL_DestroySurface(surf);
 		SDL_UnmapGPUTransferBuffer(gpu.device, tb);
+		SDL_ReleaseGPUTransferBuffer(gpu.device, tb);
 		gpu.shutdown();
 		return ok ? 0 : 1;
 	}

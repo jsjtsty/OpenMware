@@ -1,4 +1,4 @@
-# FFmpeg decodes cutscenes, Ogg Vorbis audio, and WebP/PNG/JPEG images from the game archives.
+# FFmpeg decodes cutscenes, Ogg Vorbis audio and game images, and encodes screenshots and thumbnails.
 #
 # OMW_FFMPEG_ROOT=<prefix> uses an existing FFmpeg (include/ and lib/ below the prefix) instead of building one: for quick
 # local experiments, not for releases. Otherwise FFmpeg's configure/make runs as an ExternalProject, which needs a POSIX
@@ -42,7 +42,7 @@ set(_ff_args
 	--disable-autodetect --disable-debug ${_ff_linkage} --enable-pic
 	--enable-avcodec --enable-avformat --enable-swscale --enable-swresample
 	--enable-zlib --enable-demuxer=asf,ogg --enable-parser=vc1
-	--enable-decoder=wmv3,vc1,wmapro,wmav2,vorbis,webp,png,mjpeg
+	--enable-decoder=wmv3,vc1,wmapro,wmav2,vorbis,webp,png,mjpeg --enable-encoder=png
 	"--prefix=${_omw_ff_prefix}")
 
 set(_ff_pre "")
