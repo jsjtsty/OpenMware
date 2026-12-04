@@ -4,14 +4,14 @@
 | --- | --- | --- |
 | SDL3 | zlib | statically linked (shared `libSDL3.so` on Android, as SDL's Java side requires) |
 | zstd | BSD-3-Clause (or GPLv2, chosen: BSD) | static |
-| libwebp | BSD-3-Clause | static, decoder only |
-| stb | public domain / MIT | headers |
+| zlib | zlib | raw DEFLATE for NPK2 and PNG decoding in FFmpeg |
+| stb | public domain / MIT | font rasterization |
 | Squirrel 2.2.4 | MIT | static, modified (`third_party/squirrel2`) |
 | FFmpeg n9.1 | **LGPL-2.1-or-later** | **dynamic libraries**, see below |
 
 ## FFmpeg (LGPL)
 
-FFmpeg is configured without `--enable-gpl` and `--enable-nonfree` (decoders: wmv3, vc1, wmapro, wmav2; demuxer: asf; plus swscale and swresample), and is built as shared libraries (`OMW_FFMPEG_SHARED=ON`, the default) that every package ships beside the program, so a user can replace them with their own build of FFmpeg:
+FFmpeg is configured without `--enable-gpl` and `--enable-nonfree` (decoders: wmv3, vc1, wmapro, wmav2, vorbis, webp, png, mjpeg, with VP8 for lossy WebP; demuxers: asf, ogg; plus swscale and swresample), and is built as shared libraries (`OMW_FFMPEG_SHARED=ON`, the default) that every package ships beside the program, so a user can replace them with their own build of FFmpeg:
 
 * Windows: `avcodec-*.dll` etc. next to `OpenMware.exe` and `openmware-player.exe`
 * Linux: `lib/` next to the executable (rpath `$ORIGIN/lib`)

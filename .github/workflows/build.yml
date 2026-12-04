@@ -57,6 +57,17 @@ jobs:
           Rename-Item "$root/usr/bin/link.exe" link.exe.bak -ErrorAction SilentlyContinue
           "OMW_MSYS2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # The MSVC build and FFmpeg's configure both need the same static zlib.
+      - name: Install zlib
+        shell: pwsh
+        run: |
+          vcpkg install zlib:x64-windows-static-md --vcpkg-root "$env:VCPKG_INSTALLATION_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zlib = Join-Path $env:VCPKG_INSTALLATION_ROOT "installed/x64-windows-static-md"
+          "ZLIB_ROOT=$zlib" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "INCLUDE=$zlib\include;$env:INCLUDE" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LIB=$zlib\lib;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # The launcher (launcher/qt) uses Qt as shared libraries (LGPL); windeployqt copies them next to it.
       - uses: jurplel/install-qt-action@v4
         with:
@@ -111,7 +122,7 @@ jobs:
       - name: Build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build nasm pkg-config qt6-base-dev libgl1-mesa-dev libvulkan-dev \
+          sudo apt-get install -y ninja-build nasm pkg-config zlib1g-dev qt6-base-dev libgl1-mesa-dev libvulkan-dev \
             libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
             libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libegl1-mesa-dev libdbus-1-dev \
             libudev-dev libwayland-dev libdecor-0-dev

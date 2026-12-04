@@ -26,7 +26,7 @@ Known gaps:
 
 ## Building
 
-All dependencies (SDL3, zstd, libwebp, stb, FFmpeg) are fetched as source and compiled by CMake; no package manager is needed.
+CMake builds SDL3, zstd, stb and FFmpeg from source and uses zlib from the platform SDK or build environment.
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

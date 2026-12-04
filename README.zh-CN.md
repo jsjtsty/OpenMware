@@ -26,7 +26,7 @@
 
 ## 构建
 
-所有依赖（SDL3、zstd、libwebp、stb、FFmpeg）都由 CMake 拉取源码并编译，不需要包管理器。
+CMake 拉取并编译 SDL3、zstd、stb 和 FFmpeg，并使用平台 SDK 或构建环境提供的 zlib。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

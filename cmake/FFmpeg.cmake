@@ -1,5 +1,4 @@
-# FFmpeg, built from source with only what the cutscenes need: the ASF demuxer and the WMV3 / VC-1 video and WMA2 / WMA Pro
-# audio decoders, plus swscale (to RGBA) and swresample (to S16). Result: the imported target omw_ffmpeg.
+# FFmpeg decodes cutscenes, Ogg Vorbis audio, and WebP/PNG/JPEG images from the game archives.
 #
 # OMW_FFMPEG_ROOT=<prefix> uses an existing FFmpeg (include/ and lib/ below the prefix) instead of building one: for quick
 # local experiments, not for releases. Otherwise FFmpeg's configure/make runs as an ExternalProject, which needs a POSIX
@@ -42,8 +41,8 @@ set(_ff_args
 	--disable-everything --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-network
 	--disable-autodetect --disable-debug ${_ff_linkage} --enable-pic
 	--enable-avcodec --enable-avformat --enable-swscale --enable-swresample
-	--enable-demuxer=asf --enable-parser=vc1
-	--enable-decoder=wmv3,vc1,wmapro,wmav2
+	--enable-zlib --enable-demuxer=asf,ogg --enable-parser=vc1
+	--enable-decoder=wmv3,vc1,wmapro,wmav2,vorbis,webp,png,mjpeg
 	"--prefix=${_omw_ff_prefix}")
 
 set(_ff_pre "")
@@ -159,8 +158,10 @@ foreach(_a IN LISTS _ff_args)
 	string(APPEND _ff_quoted " '${_a}'")
 endforeach()
 
-# FFmpeg's generated config.h and object files are specific to the source release.
-set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}")
+# Keep generated headers and object files with the source version and configure options that produced them.
+string(SHA256 _ff_config_hash "${_ff_args};${_ff_pre};${_ff_env}")
+string(SUBSTRING "${_ff_config_hash}" 0 12 _ff_config_id)
+set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}-${_ff_config_id}")
 set(_ff_script "${CMAKE_BINARY_DIR}/ffmpeg_build.sh")
 omw_msys_path(_ff_build_sh "${_ff_build_dir}")
 file(WRITE "${_ff_script}"
@@ -226,5 +227,5 @@ target_include_directories(omw_ffmpeg INTERFACE "${_omw_ff_prefix}/include")
 add_dependencies(omw_ffmpeg ffmpeg_ext)
 target_link_libraries(omw_ffmpeg INTERFACE ${_ff_link_files})
 if(NOT OMW_FFMPEG_SHARED)
-	target_link_libraries(omw_ffmpeg INTERFACE ${_ff_system_libs})
+	target_link_libraries(omw_ffmpeg INTERFACE ${_ff_system_libs} ZLIB::ZLIB)
 endif()

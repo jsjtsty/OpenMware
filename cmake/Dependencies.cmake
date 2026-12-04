@@ -47,33 +47,16 @@ FetchContent_Declare(zstd
 	SOURCE_SUBDIR build/cmake
 	EXCLUDE_FROM_ALL)
 
-# --- libwebp: decoder only (the pictures are .webp) ---------------------------------------------
-foreach(_opt WEBP_BUILD_ANIM_UTILS WEBP_BUILD_CWEBP WEBP_BUILD_DWEBP WEBP_BUILD_GIF2WEBP WEBP_BUILD_IMG2WEBP
-		WEBP_BUILD_VWEBP WEBP_BUILD_WEBPINFO WEBP_BUILD_WEBPMUX WEBP_BUILD_EXTRAS WEBP_BUILD_LIBWEBPMUX
-		WEBP_BUILD_WEBP_JS WEBP_BUILD_FUZZTEST WEBP_BUILD_TESTS)
-	set(${_opt} OFF CACHE BOOL "" FORCE)
-endforeach()
-FetchContent_Declare(libwebp
-	URL https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz
-	URL_HASH SHA256=93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-	EXCLUDE_FROM_ALL)
-
-# --- stb: header-only (image loading, TrueType rasterising, Ogg Vorbis) ----------------------------
+# --- stb: header-only (TrueType rasterising) ----------------------------
 FetchContent_Declare(stb
 	URL https://github.com/nothings/stb/archive/6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz
 	URL_HASH SHA256=87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9
 	DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 
-FetchContent_MakeAvailable(SDL3 zstd libwebp stb)
+FetchContent_MakeAvailable(SDL3 zstd stb)
 
 set(STB_INCLUDE_DIRS "${stb_SOURCE_DIR}")
 if(NOT TARGET zstd::libzstd_static)
 	add_library(zstd::libzstd_static ALIAS libzstd_static)
 endif()
-if(NOT TARGET WebP::webpdecoder)
-	add_library(WebP::webpdecoder ALIAS webpdecoder)
-endif()
-set(OMW_WEBP_INCLUDE_DIR "${libwebp_SOURCE_DIR}/src")
-
 include(cmake/FFmpeg.cmake)

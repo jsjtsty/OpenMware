@@ -1,8 +1,8 @@
 #include "video/movie.h"
 
+#include "media/ffmpeg_demux.h"
+
 extern "C" {
-#include <libavcodec/avcodec.h>
-#include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
@@ -10,78 +10,8 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-#include <algorithm>
-#include <cstring>
-
 namespace omw {
-namespace {
-
-// Reads from the in-memory file; every demuxer gets its own cursor.
-struct MemSource {
-	const std::vector<uint8_t>* data = nullptr;
-	size_t pos = 0;
-};
-
-int mem_read(void* opaque, uint8_t* buf, int size) {
-	auto* m = static_cast<MemSource*>(opaque);
-	const size_t left = m->data->size() - m->pos;
-	if (left == 0) return AVERROR_EOF;
-	const size_t n = std::min(left, static_cast<size_t>(size));
-	std::memcpy(buf, m->data->data() + m->pos, n);
-	m->pos += n;
-	return static_cast<int>(n);
-}
-
-int64_t mem_seek(void* opaque, int64_t offset, int whence) {
-	auto* m = static_cast<MemSource*>(opaque);
-	const int64_t size = static_cast<int64_t>(m->data->size());
-	if (whence == AVSEEK_SIZE) return size;
-	int64_t p = offset;
-	switch (whence & ~AVSEEK_FORCE) {
-	case SEEK_CUR: p = static_cast<int64_t>(m->pos) + offset; break;
-	case SEEK_END: p = size + offset; break;
-	default: break;
-	}
-	if (p < 0 || p > size) return -1;
-	m->pos = static_cast<size_t>(p);
-	return p;
-}
-
-struct Demux {
-	MemSource src;
-	AVFormatContext* fmt = nullptr;
-	AVIOContext* io = nullptr;
-	AVCodecContext* codec = nullptr;
-	int stream = -1;
-
-	~Demux() {
-		avcodec_free_context(&codec);
-		if (fmt) avformat_close_input(&fmt);
-		if (io) {
-			av_freep(&io->buffer);
-			avio_context_free(&io);
-		}
-	}
-
-	bool open(const std::vector<uint8_t>& file, AVMediaType type) {
-		src.data = &file;
-		const int bufsize = 1 << 16;
-		auto* buf = static_cast<uint8_t*>(av_malloc(bufsize));
-		io = avio_alloc_context(buf, bufsize, 0, &src, mem_read, nullptr, mem_seek);
-		fmt = avformat_alloc_context();
-		fmt->pb = io;
-		if (avformat_open_input(&fmt, nullptr, nullptr, nullptr) < 0) return false; // fmt is freed on failure
-		if (avformat_find_stream_info(fmt, nullptr) < 0) return false;
-		const AVCodec* dec = nullptr;
-		stream = av_find_best_stream(fmt, type, -1, -1, &dec, 0);
-		if (stream < 0 || !dec) return false;
-		codec = avcodec_alloc_context3(dec);
-		avcodec_parameters_to_context(codec, fmt->streams[stream]->codecpar);
-		return avcodec_open2(codec, dec, nullptr) >= 0;
-	}
-};
-
-} // namespace
+using ffmpeg::Demux;
 
 struct Movie::Impl {
 	std::vector<uint8_t> file;

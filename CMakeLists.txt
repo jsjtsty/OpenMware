@@ -15,7 +15,8 @@ endif()
 option(OMW_BUILD_TOOLS "Build the developer tools" ${_omw_tools_default})
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
-include(cmake/Dependencies.cmake) # SDL3, zstd, libwebp, stb, FFmpeg: fetched as source and built here
+find_package(ZLIB REQUIRED)
+include(cmake/Dependencies.cmake) # SDL3, zstd, stb, FFmpeg
 
 # Squirrel 2.2.4 fork (32/64-bit bytecode ABI selectable at runtime via sq_open_ex).
 add_subdirectory(third_party/squirrel2 EXCLUDE_FROM_ALL)
@@ -30,9 +31,8 @@ add_library(omw_archive STATIC
 	src/archive/npk.cpp
 )
 target_include_directories(omw_archive PUBLIC src)
-target_link_libraries(omw_archive PUBLIC zstd::libzstd_static)
+target_link_libraries(omw_archive PUBLIC zstd::libzstd_static PRIVATE ZLIB::ZLIB)
 target_include_directories(omw_archive PUBLIC "${zstd_SOURCE_DIR}/lib")
-target_include_directories(omw_archive PRIVATE ${STB_INCLUDE_DIRS})
 
 if(OMW_BUILD_TOOLS)
 	add_executable(npktool tools/npktool.cpp)
@@ -46,9 +46,9 @@ add_library(omw_game STATIC src/script/easing.cpp src/game/anim.cpp src/game/tex
 target_include_directories(omw_game PUBLIC src)
 target_link_libraries(omw_game PUBLIC omw_archive SDL3::SDL3)
 
-add_library(omw_audio STATIC src/audio/audio.cpp src/audio/vorbis_impl.cpp)
-target_include_directories(omw_audio PUBLIC src PRIVATE ${STB_INCLUDE_DIRS})
-target_link_libraries(omw_audio PUBLIC omw_game SDL3::SDL3)
+add_library(omw_audio STATIC src/audio/audio.cpp src/audio/decode.cpp)
+target_include_directories(omw_audio PUBLIC src)
+target_link_libraries(omw_audio PUBLIC omw_game SDL3::SDL3 PRIVATE omw_ffmpeg)
 
 add_library(omw_video STATIC src/video/movie.cpp)
 target_include_directories(omw_video PUBLIC src)
@@ -56,8 +56,7 @@ target_link_libraries(omw_video PUBLIC omw_audio omw_ffmpeg)
 
 add_library(omw_render STATIC src/render/gpu.cpp src/render/renderer2d.cpp src/render/image.cpp src/render/text_raster.cpp)
 target_include_directories(omw_render PUBLIC src PRIVATE ${STB_INCLUDE_DIRS})
-target_include_directories(omw_render PRIVATE "${OMW_WEBP_INCLUDE_DIR}")
-target_link_libraries(omw_render PUBLIC omw_game SDL3::SDL3 PRIVATE WebP::webpdecoder)
+target_link_libraries(omw_render PUBLIC omw_game SDL3::SDL3 PRIVATE omw_ffmpeg)
 
 if(OMW_BUILD_TOOLS)
 	add_executable(gpu_demo apps/gpu_demo.cpp)
@@ -144,12 +143,14 @@ function(omw_ffmpeg_runtime target)
 			COMMAND ${CMAKE_COMMAND} -E copy_directory "${OMW_FFMPEG_RUNTIME_DIR}" $<TARGET_FILE_DIR:${target}>/lib)
 	endif()
 endfunction()
-if(TARGET openmware_player)
-	omw_ffmpeg_runtime(openmware_player)
-	if(OMW_FFMPEG_DLLS) # only with OMW_FFMPEG_ROOT pointing at a shared FFmpeg
-		add_custom_command(TARGET openmware_player POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${OMW_FFMPEG_DLLS} $<TARGET_FILE_DIR:openmware_player>)
+foreach(_target openmware_player gpu_demo scriptrun)
+	if(TARGET ${_target})
+		omw_ffmpeg_runtime(${_target})
+		if(OMW_FFMPEG_DLLS) # only with OMW_FFMPEG_ROOT pointing at a shared FFmpeg
+			add_custom_command(TARGET ${_target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${OMW_FFMPEG_DLLS} $<TARGET_FILE_DIR:${_target}>)
+		endif()
 	endif()
-endif()
+endforeach()
 
 # Standalone SQAction1D tempo-curve checks; does not link the script runtime.
 if(OMW_BUILD_TOOLS)

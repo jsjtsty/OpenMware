@@ -4,25 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
-
-// Implemented by stb_vorbis (vorbis_impl.cpp).
-extern "C" int stb_vorbis_decode_memory(const unsigned char* mem, int len, int* channels, int* sample_rate, short** output);
 
 namespace omw {
-
-std::shared_ptr<const Pcm> decode_ogg(const std::vector<uint8_t>& file) {
-	int ch = 0, rate = 0;
-	short* out = nullptr;
-	const int n = stb_vorbis_decode_memory(file.data(), static_cast<int>(file.size()), &ch, &rate, &out);
-	if (n <= 0 || !out) return nullptr;
-	auto pcm = std::make_shared<Pcm>();
-	pcm->channels = ch;
-	pcm->rate = rate;
-	pcm->data.assign(out, out + static_cast<size_t>(n) * ch);
-	std::free(out);
-	return pcm;
-}
 
 bool AudioEngine::init() {
 	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
