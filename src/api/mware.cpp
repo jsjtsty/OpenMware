@@ -66,6 +66,6 @@ MW_API int mw_probe(const char* game_dir, const char* keys_file, mw_probe_result
 	return 1;
 }
 
-MW_API const char* mw_version(void) { return "0.1.0"; }
+MW_API const char* mw_version(void) { return OMW_VERSION; }
 
 } // extern "C"
