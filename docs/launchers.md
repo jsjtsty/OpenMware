@@ -31,9 +31,9 @@ launcher/android/         Jetpack Compose app + SDL game activity (Gradle)
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOMW_BUILD_LAUNCHER=ON && cmake --build build   # Windows/Linux: build/OpenMware(.exe) + openmware-player
 scripts/linux/package.sh build   # dist/OpenMware-linux-x64.tar.gz
-scripts/apple/build.sh macos     # dist/OpenMware-macos-arm64.zip   (needs Xcode, xcodegen, cmake, ninja)
-scripts/apple/build.sh ios       # dist/OpenMware-ios-arm64-unsigned.ipa
-scripts/android/build.sh debug   # dist/OpenMware-android-arm64-debug.apk   (needs the NDK, Android SDK, JDK 17, gradle)
+scripts/apple/build.sh macos     # dist/OpenMware-<version>-macos-arm64.zip   (needs Xcode, xcodegen, cmake, ninja)
+scripts/apple/build.sh ios       # dist/OpenMware-<version>-ios-arm64-unsigned.ipa
+scripts/android/build.sh debug   # dist/OpenMware-<version>-android-arm64-debug.apk   (needs the NDK, Android SDK, JDK 17, gradle, Python 3)
 ```
 
 The Apple script builds `mware.framework`, FFmpeg's dylibs and the Metal shaders with CMake, stages them in `launcher/apple/Staging/<platform>/`, generates the Xcode project with XcodeGen and builds the SwiftUI app around them. FFmpeg (LGPL) stays dynamic: its dylibs sit in the app's `Frameworks` folder. The Android script builds `libmain.so`, `libSDL3.so` and FFmpeg with the NDK and fills the Gradle project (`launcher/android/prepare_native.sh`).

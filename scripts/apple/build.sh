@@ -4,7 +4,7 @@
 # 1. CMake builds libmware (mware.framework), FFmpeg's dylibs, the shaders (.metallib) and, on macOS, the player.
 # 2. The results are staged in launcher/apple/Staging/<platform>/.
 # 3. XcodeGen generates the Xcode project and xcodebuild builds the SwiftUI app around them.
-# 4. dist/ gets OpenMware-macos-arm64.zip (ad-hoc signed) or OpenMware-ios-arm64-unsigned.ipa.
+# 4. dist/ gets a versioned macOS ZIP (ad-hoc signed) or iOS IPA (unsigned).
 # Needs: Xcode (with the Metal toolchain), cmake, ninja (macOS), xcodegen (brew install xcodegen).
 set -euo pipefail
 
@@ -54,18 +54,24 @@ if [ "$platform" = macos ]; then
     -destination 'platform=macOS' -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
   app="$derived/Build/Products/Release/OpenMware.app"
+  version="$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")"
+  package="$dist/OpenMware-$version-macos-arm64.zip"
   codesign --force --deep --sign - "$app"
   mkdir -p "$dist"
-  ditto -c -k --keepParent "$app" "$dist/OpenMware-macos-arm64.zip"
-  echo "wrote $dist/OpenMware-macos-arm64.zip"
+  ditto -c -k --keepParent "$app" "$package"
 else
   xcodebuild -project "$apple/OpenMware.xcodeproj" -scheme OpenMware-iOS -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ARCHS=arm64 build
   app="$derived/Build/Products/Release-iphoneos/OpenMware.app"
-  rm -rf "$dist/Payload"
-  mkdir -p "$dist/Payload"
-  cp -R "$app" "$dist/Payload/"
-  ( cd "$dist" && rm -f OpenMware-ios-arm64-unsigned.ipa && zip -qry OpenMware-ios-arm64-unsigned.ipa Payload && rm -rf Payload )
-  echo "wrote $dist/OpenMware-ios-arm64-unsigned.ipa"
+  version="$(plutil -extract CFBundleShortVersionString raw -o - "$app/Info.plist")"
+  package="$dist/OpenMware-$version-ios-arm64-unsigned.ipa"
+  mkdir -p "$dist"
+  staging="$(mktemp -d "$dist/.ios-package.XXXXXX")"
+  trap 'rm -rf "$staging"' EXIT
+  mkdir "$staging/Payload"
+  cp -R "$app" "$staging/Payload/"
+  ( cd "$staging" && zip -qry OpenMware.ipa Payload )
+  mv "$staging/OpenMware.ipa" "$package"
 fi
+echo "wrote $package"

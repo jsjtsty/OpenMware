@@ -166,7 +166,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OpenMware-macos-arm64
-          path: dist/OpenMware-macos-arm64.zip
+          path: dist/OpenMware-*-macos-arm64.zip
+          if-no-files-found: error
 
   android:
     name: Android arm64-v8a
@@ -226,7 +227,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OpenMware-android-arm64
-          path: dist/OpenMware-android-arm64-release.apk
+          path: dist/OpenMware-*-android-arm64-release.apk
+          if-no-files-found: error
 
   ios:
     name: iOS arm64
@@ -253,7 +255,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OpenMware-ios-arm64
-          path: dist/OpenMware-ios-arm64-unsigned.ipa
+          path: dist/OpenMware-*-ios-arm64-unsigned.ipa
+          if-no-files-found: error
 
   release:
     name: Publish release
