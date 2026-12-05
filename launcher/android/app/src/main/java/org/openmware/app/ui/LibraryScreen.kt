@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,6 +39,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,8 +67,23 @@ import org.openmware.app.data.GameStatus
 /** The home screen: the games of the library, each as a card that plays it or opens its page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(vm: LauncherViewModel) {
+fun LibraryScreen(vm: LauncherViewModel, onSharedLibrary: () -> Unit) {
     val games by vm.games.collectAsStateWithLifecycle()
+    val revision by vm.repository.storageRevision.collectAsStateWithLifecycle()
+    var showSharedLibrary by remember { mutableStateOf(false) }
+    if (showSharedLibrary) {
+        AlertDialog(
+            onDismissRequest = { showSharedLibrary = false },
+            title = { Text(stringResource(R.string.shared_library)) },
+            text = { Text(stringResource(R.string.shared_library_help)) },
+            confirmButton = {
+                TextButton(onClick = { showSharedLibrary = false; onSharedLibrary() }) {
+                    Text(stringResource(if (vm.repository.hasSharedLibraryAccess()) R.string.shared_library_scan else R.string.shared_library_allow))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showSharedLibrary = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -78,6 +96,11 @@ fun LibraryScreen(vm: LauncherViewModel) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.shared_library)) },
+                            leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                            onClick = { menu = false; showSharedLibrary = true },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.menu_about)) },
                             leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
@@ -108,7 +131,7 @@ fun LibraryScreen(vm: LauncherViewModel) {
             if (games.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(onAdd = { vm.open(Screen.Add) }) }
             } else {
-                items(games, key = { it.id }) { game -> GameCard(vm, game) }
+                items(games, key = { it.id }) { game -> GameCard(vm, game, revision) }
             }
         }
     }
@@ -141,8 +164,8 @@ private fun EmptyState(onAdd: () -> Unit) {
 }
 
 @Composable
-private fun GameCard(vm: LauncherViewModel, game: Game) {
-    val status = remember(game) { vm.repository.paths(game).status() }
+private fun GameCard(vm: LauncherViewModel, game: Game, revision: Int) {
+    val status = remember(game, revision) { vm.repository.paths(game).status() }
     val context = LocalContext.current
     Card(
         onClick = { vm.open(Screen.Detail(game.id)) },

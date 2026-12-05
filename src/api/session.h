@@ -12,7 +12,7 @@
 namespace omw {
 
 struct RunOptions {
-	std::filesystem::path game_dir, keys, shaders, data_dir;
+	std::filesystem::path game_dir, keys, shaders, data_dir, log_file;
 	std::string title = "OpenMware";
 	void* window_scene = nullptr; // optional UIKit scene supplied by the launcher
 

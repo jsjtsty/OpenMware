@@ -102,3 +102,8 @@
 "keys_import_file" = "从文件导入…";
 "error_game_window_unavailable" = "找不到当前启动器窗口。";
 "error_game_landscape" = "无法切换到横屏。请旋转设备后重试。";
+"view_last_run_log" = "查看上次运行日志";
+"last_run_log" = "上次运行日志";
+"no_last_run_log" = "尚无运行日志。";
+"copy_log" = "复制";
+"log_done" = "完成";

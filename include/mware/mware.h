@@ -33,6 +33,10 @@ typedef void (*mw_run_completion)(void* context, const char* error);
 MW_API int mw_start_ios(const mw_options* options, void* window_scene, mw_run_completion completion, void* context,
                         char* error, size_t error_size);
 
+/* As mw_start_ios, with native stdout and stderr captured in the UTF-8 log path for this run. */
+MW_API int mw_start_ios_with_log(const mw_options* options, void* window_scene, mw_run_completion completion, void* context,
+                                 const char* log_file, char* error, size_t error_size);
+
 typedef struct mw_probe_result {
 	int ok;           /* 1 when the archives open with the keys and the boot script is present */
 	int archives;     /* number of archives found */

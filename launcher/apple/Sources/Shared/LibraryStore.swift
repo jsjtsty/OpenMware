@@ -102,6 +102,26 @@ final class LibraryStore: ObservableObject {
     func dataURL(_ game: Game) -> URL { folder(game).appendingPathComponent("data", isDirectory: true) }
     private func copiedURL(_ game: Game) -> URL { folder(game).appendingPathComponent("game", isDirectory: true) }
 
+    func logURL(_ game: Game) -> URL { folder(game).appendingPathComponent("last-run.log") }
+
+    func lastRunLog(_ game: Game) -> String {
+        guard let file = try? FileHandle(forReadingFrom: logURL(game)) else { return "" }
+        defer { try? file.close() }
+        do {
+            let end = try file.seekToEnd()
+            let count = min(end, 65_536)
+            try file.seek(toOffset: end - count)
+            return String(decoding: try file.read(upToCount: Int(count)) ?? Data(), as: UTF8.self)
+        } catch { return "" }
+    }
+
+    private func appendRunError(_ message: String, to log: URL) {
+        guard let file = try? FileHandle(forWritingTo: log) else { return }
+        defer { try? file.close() }
+        _ = try? file.seekToEnd()
+        try? file.write(contentsOf: Data(("[launcher] " + message + "\n").utf8))
+    }
+
     /// The folder with the game's .npk files. Linked games need their security scope opened; call `stop` when done.
     func openGameFolder(_ game: Game) -> Access? {
         switch game.storage {
@@ -341,9 +361,9 @@ final class LibraryStore: ObservableObject {
         markPlayStarted(game)
         let started = Date()
         let keys = keysURL(game), data = dataURL(game), shaders = shadersURL
+        let log = logURL(game)
+        try? Data().write(to: log, options: .atomic)
         #if os(macOS)
-        let log = folder(game).appendingPathComponent("last-run.log")
-        FileManager.default.createFile(atPath: log.path, contents: nil)
         do {
             player = try Engine.launchPlayer(gameDir: access.url, keys: keys, dataDir: data, shaders: shaders, log: log) { [weak self] status in
                 access.stop()
@@ -354,7 +374,7 @@ final class LibraryStore: ObservableObject {
                 NSApp.unhide(nil)
                 NSApp.activate(ignoringOtherApps: true)
                 if status != 0 && status != 15 { // 15: stopped from the launcher
-                    self.lastError = L("error_player_exit", Int(status)) + "\n" + ((try? String(contentsOf: log, encoding: .utf8))?.suffix(400).description ?? "")
+                    self.lastError = L("error_player_exit", Int(status)) + "\n" + String(self.lastRunLog(game).suffix(400))
                 }
             }
             // The launcher steps aside while the game runs and comes back when it ends (above). macOS only lets a process
@@ -376,16 +396,20 @@ final class LibraryStore: ObservableObject {
         } catch {
             access.stop()
             playing = nil
+            appendRunError(error.localizedDescription, to: log)
             lastError = error.localizedDescription
         }
         #else
         Task { @MainActor [weak self] in
-            let error = await Engine.run(gameDir: access.url, keys: keys, dataDir: data, shaders: shaders)
+            let error = await Engine.run(gameDir: access.url, keys: keys, dataDir: data, shaders: shaders, log: log)
             access.stop()
             guard let self else { return }
             self.playing = nil
             self.addPlayTime(game.id, Date().timeIntervalSince(started))
-            if let error { self.lastError = error }
+            if let error {
+                self.appendRunError(error, to: log)
+                self.lastError = error
+            }
         }
         #endif
     }

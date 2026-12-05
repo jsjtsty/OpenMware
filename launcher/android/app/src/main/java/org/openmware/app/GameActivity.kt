@@ -52,6 +52,7 @@ class GameActivity : SDLActivity() {
             i.getStringExtra(EXTRA_GAME_DIR) ?: "",
             "--keys", i.getStringExtra(EXTRA_KEYS) ?: "",
             "--data-dir", i.getStringExtra(EXTRA_DATA_DIR) ?: "",
+            "--log-file", i.getStringExtra(EXTRA_LOG_FILE) ?: "",
         )
     }
 
@@ -88,9 +89,11 @@ class GameActivity : SDLActivity() {
         private const val EXTRA_GAME_DIR = "game_dir"
         private const val EXTRA_KEYS = "keys"
         private const val EXTRA_DATA_DIR = "data_dir"
+        private const val EXTRA_LOG_FILE = "log_file"
 
         fun start(context: Context, game: Game, repo: org.openmware.app.data.GameRepository) {
             val paths = repo.paths(game)
+            paths.root.mkdirs()
             repo.markPlayStarted(game)
             context.startActivity(
                 Intent(context, GameActivity::class.java)
@@ -98,6 +101,7 @@ class GameActivity : SDLActivity() {
                     .putExtra(EXTRA_GAME_DIR, paths.gameDir.absolutePath)
                     .putExtra(EXTRA_KEYS, paths.keysFile.absolutePath)
                     .putExtra(EXTRA_DATA_DIR, paths.dataDir.absolutePath)
+                    .putExtra(EXTRA_LOG_FILE, paths.logFile.absolutePath)
             )
         }
     }

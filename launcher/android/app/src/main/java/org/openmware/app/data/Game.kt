@@ -2,13 +2,14 @@ package org.openmware.app.data
 
 import java.io.File
 
-/** One game of the library. Its files live in filesDir/games/<id>/ : game/ (the .npk archives), keys.txt, data/ (saves). */
+/** Archives can be copied into the app library or used in place from the shared library. */
 data class Game(
     val id: String,
     val name: String,
     val addedAt: Long,
     val lastPlayedAt: Long = 0L,
     val playMillis: Long = 0L,
+    val sharedPath: String? = null,
 ) {
     /** Hue for the generated cover, stable per game. */
     val coverSeed: Int get() = (id.hashCode() and 0x7fffffff) % 360
@@ -17,9 +18,10 @@ data class Game(
 enum class GameStatus { Ready, KeysMissing, Incomplete }
 
 /** Paths and checks for a game; the repository decides where the root is. */
-class GamePaths(val root: File) {
-    val gameDir = File(root, "game")
-    val keysFile = File(root, "keys.txt")
+class GamePaths(val root: File, val gameDir: File = File(root, "game"), private val sharedKeys: List<File> = emptyList()) {
+    val privateKeys = File(root, "keys.txt")
+    val keysFile: File get() = (listOf(privateKeys) + sharedKeys).firstOrNull { Keys.count(it) > 0 } ?: privateKeys
+    val logFile = File(root, "last-run.log")
     val dataDir = File(root, "data")
     val saveDir get() = File(dataDir, "save")
 
@@ -44,5 +46,17 @@ object Keys {
 
     fun parse(text: String): List<String> = text.lineSequence().map { it.trim() }.filter { line.matches(it) }.map { it.lowercase() }.toList()
 
-    fun count(file: File): Int = if (file.isFile) parse(file.readText()).size else 0
+    fun count(file: File): Int = runCatching { if (file.isFile) parse(file.readText()).size else 0 }.getOrDefault(0)
+}
+
+
+/** Shared archives may be in the library root or in one of its immediate subfolders. */
+internal fun discoverSharedGames(root: File): List<File> {
+    val library = runCatching { root.canonicalFile }.getOrNull() ?: return emptyList()
+    val children = library.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }.orEmpty()
+    return (listOf(library) + children.sortedBy { it.name.lowercase() })
+        .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+        .filter { it == library || it.parentFile == library }
+        .distinct()
+        .filter { dir -> dir.listFiles()?.any { it.isFile && it.name.equals("script.npk", ignoreCase = true) } == true }
 }

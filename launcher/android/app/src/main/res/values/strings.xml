@@ -74,4 +74,13 @@
     <string name="keys_editor_hint">Enter one 64-digit hexadecimal key per line.</string>
     <string name="keys_paste_clipboard">Paste from clipboard</string>
     <string name="keys_import_file">Import from file</string>
+    <string name="shared_library">Shared game library</string>
+    <string name="shared_library_help">Put game folders containing script.npk under /storage/emulated/0/OpenMware. Each game can have its own keys.txt or use the keys.txt in the library root.</string>
+    <string name="shared_library_scan">Scan library</string>
+    <string name="shared_library_allow">Allow access</string>
+    <string name="view_last_run_log">View last run log</string>
+    <string name="last_run_log">Last run log</string>
+    <string name="no_last_run_log">No log output recorded yet.</string>
+    <string name="log_done">Done</string>
+    <string name="copy_log">Copy</string>
 </resources>

@@ -74,4 +74,13 @@
     <string name="keys_editor_hint">每行输入一个 64 位十六进制密钥。</string>
     <string name="keys_paste_clipboard">从剪贴板粘贴</string>
     <string name="keys_import_file">从文件导入</string>
+    <string name="shared_library">共享游戏库</string>
+    <string name="shared_library_help">将含有 script.npk 的游戏文件夹放在 /storage/emulated/0/OpenMware 下。keys.txt 可放在各游戏目录内，也可由库根目录中的一份文件共用。</string>
+    <string name="shared_library_scan">扫描游戏库</string>
+    <string name="shared_library_allow">允许访问</string>
+    <string name="view_last_run_log">查看上次运行日志</string>
+    <string name="last_run_log">上次运行日志</string>
+    <string name="no_last_run_log">尚无运行日志。</string>
+    <string name="log_done">完成</string>
+    <string name="copy_log">复制</string>
 </resources>

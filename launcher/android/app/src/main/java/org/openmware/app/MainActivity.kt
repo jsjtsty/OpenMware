@@ -1,6 +1,12 @@
 package org.openmware.app
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -21,6 +27,22 @@ import org.openmware.app.ui.OpenMwareTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
+    private val sharedStoragePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.repository.refresh()
+    }
+
+    private fun openSharedLibrary() {
+        if (vm.repository.hasSharedLibraryAccess()) {
+            vm.repository.refresh()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val perApp = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+            runCatching { startActivity(perApp) }.onFailure {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            sharedStoragePermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -35,7 +57,7 @@ class MainActivity : ComponentActivity() {
                         label = "screen",
                     ) { screen ->
                         when (screen) {
-                            Screen.Library -> LibraryScreen(vm)
+                            Screen.Library -> LibraryScreen(vm, ::openSharedLibrary)
                             Screen.Add -> AddGameScreen(vm)
                             Screen.About -> AboutScreen(vm)
                             is Screen.Detail -> DetailScreen(vm, screen.id)

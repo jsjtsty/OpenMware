@@ -51,9 +51,14 @@ MW_API int mw_run(const mw_options* options, char* error, size_t error_size) {
 	return rc;
 }
 
-MW_API int mw_start_ios([[maybe_unused]] const mw_options* options, [[maybe_unused]] void* window_scene,
-                       [[maybe_unused]] mw_run_completion completion, [[maybe_unused]] void* context,
+MW_API int mw_start_ios(const mw_options* options, void* window_scene, mw_run_completion completion, void* context,
                        char* error, size_t error_size) {
+	return mw_start_ios_with_log(options, window_scene, completion, context, nullptr, error, error_size);
+}
+
+MW_API int mw_start_ios_with_log([[maybe_unused]] const mw_options* options, [[maybe_unused]] void* window_scene,
+                                [[maybe_unused]] mw_run_completion completion, [[maybe_unused]] void* context,
+                                [[maybe_unused]] const char* log_file, char* error, size_t error_size) {
 #if defined(SDL_PLATFORM_IOS)
 	if (!options || !options->game_dir || !options->keys_file || !window_scene || !completion) {
 		copy_message(error, error_size, "game_dir, keys_file, window_scene and completion are required");
@@ -62,6 +67,7 @@ MW_API int mw_start_ios([[maybe_unused]] const mw_options* options, [[maybe_unus
 	SDL_SetMainReady();
 	auto opt = run_options(*options);
 	opt.window_scene = window_scene;
+	opt.log_file = utf8_path(log_file);
 	std::string err;
 	const int rc = omw::start_ios_session(opt, completion, context, &err);
 	copy_message(error, error_size, err);

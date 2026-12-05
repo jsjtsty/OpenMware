@@ -47,7 +47,7 @@ enum Engine {
     }
     #else
     @MainActor
-    static func run(gameDir: URL, keys: URL, dataDir: URL, shaders: URL) async -> String? {
+    static func run(gameDir: URL, keys: URL, dataDir: URL, shaders: URL, log: URL) async -> String? {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive && $0.windows.contains(where: \.isKeyWindow) }),
@@ -67,7 +67,7 @@ enum Engine {
         guard await waitForLandscape(in: scene, window: launcher) else {
             return L("error_game_landscape")
         }
-        return await start(gameDir: gameDir, keys: keys, dataDir: dataDir, shaders: shaders, scene: scene)
+        return await start(gameDir: gameDir, keys: keys, dataDir: dataDir, shaders: shaders, log: log, scene: scene)
     }
 
     @MainActor
@@ -97,7 +97,7 @@ enum Engine {
     }
 
     @MainActor
-    private static func start(gameDir: URL, keys: URL, dataDir: URL, shaders: URL, scene: UIWindowScene) async -> String? {
+    private static func start(gameDir: URL, keys: URL, dataDir: URL, shaders: URL, log: URL, scene: UIWindowScene) async -> String? {
         await withCheckedContinuation { continuation in
             var error = [CChar](repeating: 0, count: 512)
             let completion = Unmanaged.passRetained(SessionCompletion(continuation))
@@ -107,10 +107,12 @@ enum Engine {
                         shaders.path.withCString { shaderDir in
                             var options = mw_options(game_dir: game, keys_file: keyFile, data_dir: data,
                                                      shaders_dir: shaderDir, window_title: nil)
-                            return mw_start_ios(&options, Unmanaged.passUnretained(scene).toOpaque(), { context, error in
-                                let state = Unmanaged<SessionCompletion>.fromOpaque(context!).takeRetainedValue()
-                                state.continuation.resume(returning: error.map { String(cString: $0) })
-                            }, completion.toOpaque(), &error, error.count)
+                            return log.path.withCString { logPath in
+                                mw_start_ios_with_log(&options, Unmanaged.passUnretained(scene).toOpaque(), { context, error in
+                                    let state = Unmanaged<SessionCompletion>.fromOpaque(context!).takeRetainedValue()
+                                    state.continuation.resume(returning: error.map { String(cString: $0) })
+                                }, completion.toOpaque(), logPath, &error, error.count)
+                            }
                         }
                     }
                 }

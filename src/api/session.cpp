@@ -17,6 +17,11 @@
 #include <cstdlib>
 #include <memory>
 
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 namespace omw {
 
 namespace {
@@ -29,6 +34,46 @@ struct CwdGuard {
 		if (!saved.empty()) std::filesystem::current_path(saved, ec);
 	}
 };
+
+#ifndef _WIN32
+// Android and iOS run SDL in the launcher process. Capture native diagnostics for the session, then restore its streams.
+class RunLog {
+public:
+	~RunLog() {
+		flush();
+		if (saved_out >= 0) { dup2(saved_out, STDOUT_FILENO); close(saved_out); }
+		if (saved_err >= 0) { dup2(saved_err, STDERR_FILENO); close(saved_err); }
+	}
+
+	void start(const std::filesystem::path& path) {
+		if (path.empty()) return;
+		std::fflush(stdout);
+		std::fflush(stderr);
+		saved_out = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 3);
+		saved_err = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
+		const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+		if (fd >= 0 && saved_out >= 0 && saved_err >= 0 &&
+			dup2(fd, STDOUT_FILENO) >= 0 && dup2(fd, STDERR_FILENO) >= 0) {
+			enabled = true;
+			std::fputs("[app] OpenMware started\n", stderr);
+		} else if (saved_out >= 0) {
+			dup2(saved_out, STDOUT_FILENO);
+		}
+		if (fd >= 0) close(fd);
+	}
+
+	void flush() const {
+		if (!enabled) return;
+		std::fflush(stdout);
+		std::fflush(stderr);
+	}
+
+private:
+	int saved_out = -1;
+	int saved_err = -1;
+	bool enabled = false;
+};
+#endif
 
 int fail(std::string* error, int code, const std::string& message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
@@ -112,6 +157,9 @@ private:
 
 	RunOptions opt;
 	CwdGuard cwd;
+#ifndef _WIN32
+	RunLog log;
+#endif
 	GameFiles files;
 	GpuContext gpu;
 	Renderer2D renderer;
@@ -140,6 +188,9 @@ Session::~Session() {
 }
 
 int Session::start(std::string* error) {
+#ifndef _WIN32
+	log.start(opt.log_file);
+#endif
 	std::filesystem::path game_dir = opt.game_dir, keys = opt.keys, shaders = opt.shaders;
 	if (!opt.data_dir.empty()) { // scripts use relative paths for saves; they land inside the data folder
 		std::error_code ec;
@@ -313,6 +364,9 @@ bool Session::tick(bool wait_when_idle, std::string* error) {
 		renderer.render_frame(items);
 	}
 	frame++;
+#ifndef _WIN32
+	log.flush();
+#endif
 	return (!input.quit && !host.app.closing) || finish_script(error);
 }
 

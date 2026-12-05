@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +66,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +81,7 @@ import org.openmware.app.R
 import org.openmware.app.data.GameStatus
 import org.openmware.app.data.Keys
 
-private enum class Confirm { None, Rename, EditKeys, ClearSaves, Remove }
+private enum class Confirm { None, Rename, EditKeys, ClearSaves, Remove, LastRunLog }
 
 /** One game: play, state, keys, saves, files. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,15 +95,16 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
     }
     val context = LocalContext.current
     val repo = vm.repository
+    val revision by repo.storageRevision.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf(Confirm.None) }
     var refresh by remember { mutableStateOf(0) } // bumps after actions that change files without changing the index
-    val paths = remember(game, refresh, games) { repo.paths(game) }
-    val status = remember(game, refresh, games) { paths.status() }
-    val gameBytes = remember(game, refresh) { paths.gameBytes() }
-    val saveBytes = remember(game, refresh) { paths.saveBytes() }
-    val keyCount = remember(game, refresh) { Keys.count(paths.keysFile) }
-    val archiveCount = remember(game, refresh) { paths.archives().size }
+    val paths = remember(game, refresh, revision) { repo.paths(game) }
+    val status = remember(game, refresh, revision) { paths.status() }
+    val gameBytes = remember(game, refresh, revision) { paths.gameBytes() }
+    val saveBytes = remember(game, refresh, revision) { paths.saveBytes() }
+    val keyCount = remember(game, refresh, revision) { Keys.count(paths.keysFile) }
+    val archiveCount = remember(game, refresh, revision) { paths.archives().size }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -119,6 +123,11 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.view_last_run_log)) },
+                            leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
+                            onClick = { menu = false; dialog = Confirm.LastRunLog },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.detail_rename)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
@@ -206,7 +215,8 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
                 Group(listOf(
                     GroupRow(stringResource(R.string.detail_size), formatBytes(gameBytes), icon = Icons.Rounded.Storage),
                     GroupRow(stringResource(R.string.detail_rename), icon = Icons.Rounded.Edit, onClick = { dialog = Confirm.Rename }),
-                    GroupRow(stringResource(R.string.detail_remove), icon = Icons.Rounded.DeleteForever, destructive = true,
+                    if (game.sharedPath != null) GroupRow(stringResource(R.string.shared_library), game.sharedPath, icon = Icons.Rounded.Folder)
+                    else GroupRow(stringResource(R.string.detail_remove), icon = Icons.Rounded.DeleteForever, destructive = true,
                         onClick = { dialog = Confirm.Remove }),
                 ))
             }
@@ -229,13 +239,32 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
             )
         }
         Confirm.EditKeys -> KeysDialog(
-            initial = remember { paths.keysFile.takeIf { it.isFile }?.readText()?.trim().orEmpty() },
+            initial = remember { runCatching { paths.keysFile.readText().trim() }.getOrDefault("") },
             readText = { repo.readText(it) },
             onDismiss = dismiss,
             onSave = { repo.setKeys(game, it); refresh++; dismiss() },
         )
         Confirm.ClearSaves -> ConfirmDialog(stringResource(R.string.confirm_clear_saves, game.name), onNo = dismiss) {
             repo.clearSaves(game); refresh++; dismiss()
+        }
+        Confirm.LastRunLog -> {
+            val log = remember(game.id) { repo.lastRunLog(game) }
+            val clipboard = LocalClipboardManager.current
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(R.string.last_run_log)) },
+                text = {
+                    SelectionContainer(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                        Text(log.ifBlank { stringResource(R.string.no_last_run_log) }, fontFamily = FontFamily.Monospace)
+                    }
+                },
+                confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.log_done)) } },
+                dismissButton = {
+                    if (log.isNotBlank()) TextButton(onClick = { clipboard.setText(AnnotatedString(log)) }) {
+                        Text(stringResource(R.string.copy_log))
+                    }
+                },
+            )
         }
         Confirm.Remove -> ConfirmDialog(stringResource(R.string.confirm_remove, game.name), onNo = dismiss) {
             dismiss(); repo.remove(game); vm.back()

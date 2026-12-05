@@ -15,6 +15,7 @@ struct DetailView: View {
 
     @State private var refresh = 0
     @State private var showRename = false
+    @State private var showLastRunLog = false
     @State private var newName = ""
     @State private var confirmClear = false
     @State private var confirmRemove = false
@@ -115,9 +116,11 @@ struct DetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .sheet(isPresented: $showLastRunLog) { LastRunLogSheet(log: store.lastRunLog(game)) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button { showLastRunLog = true } label: { Label(L("view_last_run_log"), systemImage: "terminal") }
                     Button { newName = game.name; showRename = true } label: { Label(L("detail_rename"), systemImage: "pencil") }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -296,4 +299,43 @@ private struct Header: View {
         }
     }
     #endif
+}
+
+
+private struct LastRunLogSheet: View {
+    let log: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(log.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L("no_last_run_log") : log)
+                    .font(.system(.caption, design: .monospaced))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .textSelection(.enabled)
+            }
+            .navigationTitle(L("last_run_log"))
+            .toolbar {
+                if !log.isEmpty {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L("copy_log")) {
+                            #if os(macOS)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(log, forType: .string)
+                            #else
+                            UIPasteboard.general.string = log
+                            #endif
+                        }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("log_done")) { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 560, minHeight: 380)
+        #endif
+    }
 }

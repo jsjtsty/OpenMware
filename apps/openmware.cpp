@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
 		if (a == "--keys" && i + 1 < argc) { opt.keys = utf8_path(argv[++i]); keys_given = true; }
 		else if (a == "--shaders" && i + 1 < argc) opt.shaders = utf8_path(argv[++i]);
 		else if (a == "--data-dir" && i + 1 < argc) opt.data_dir = utf8_path(argv[++i]);
+		else if (a == "--log-file" && i + 1 < argc) opt.log_file = utf8_path(argv[++i]);
 		else if (a == "--frames" && i + 1 < argc) opt.frames = std::atoi(argv[++i]);
 		else if (a == "--shot" && i + 1 < argc) opt.shot = argv[++i];
 		else if (a == "--trace") opt.trace = true;

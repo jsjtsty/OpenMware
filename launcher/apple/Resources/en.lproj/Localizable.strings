@@ -102,3 +102,8 @@
 "keys_import_file" = "Import from File…";
 "error_game_window_unavailable" = "The game could not find the active launcher window.";
 "error_game_landscape" = "Could not switch to landscape. Rotate the device and try again.";
+"view_last_run_log" = "View last run log";
+"last_run_log" = "Last run log";
+"no_last_run_log" = "No log output recorded yet.";
+"copy_log" = "Copy";
+"log_done" = "Done";
