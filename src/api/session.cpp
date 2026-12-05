@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 
 namespace omw {
 
@@ -94,10 +95,51 @@ void apply_window_config(SDL_Window* window, AppState& app) {
 }
 #endif
 
-} // namespace
+// The same session advances from a desktop loop or from UIKit's display link.
+class Session {
+public:
+	explicit Session(const RunOptions& options) : opt(options) {}
+	~Session();
+	int start(std::string* error);
+	bool tick(bool wait_when_idle, std::string* error);
+	SDL_Window* window() const { return gpu.window; }
+	int result = 0;
 
-int run_session(const RunOptions& opt, std::string* error) {
+private:
+	int start_script(std::string* error);
+	bool finish_script(std::string* error);
+	void clear_script();
+
+	RunOptions opt;
 	CwdGuard cwd;
+	GameFiles files;
+	GpuContext gpu;
+	Renderer2D renderer;
+	AudioEngine audio;
+	bool gpu_started = false;
+	std::unique_ptr<Stage> stage;
+	std::unique_ptr<ScriptHost> script;
+	InputState input;
+	DrawList items;
+	WindowConfig window_config;
+	std::string err;
+	int frame = 0;
+	int catch_up = 0;
+	bool realtime = opt.frames < 0 && opt.shot.empty() && opt.shots_at.empty();
+	bool mem_stats = std::getenv("OMW_MEMSTATS") != nullptr;
+	bool render_all = std::getenv("OMW_RENDER_ALL") != nullptr;
+	static constexpr Uint64 step_ns = 1000000000ull / 60;
+	Uint64 last_ns = 0, acc_ns = step_ns;
+};
+
+Session::~Session() {
+	clear_script();
+	renderer.shutdown();
+	audio.shutdown();
+	if (gpu_started) gpu.shutdown();
+}
+
+int Session::start(std::string* error) {
 	std::filesystem::path game_dir = opt.game_dir, keys = opt.keys, shaders = opt.shaders;
 	if (!opt.data_dir.empty()) { // scripts use relative paths for saves; they land inside the data folder
 		std::error_code ec;
@@ -111,8 +153,6 @@ int run_session(const RunOptions& opt, std::string* error) {
 		if (ec) std::fprintf(stderr, "cannot use data dir %s: %s\n", opt.data_dir.string().c_str(), ec.message().c_str());
 	}
 
-	std::string err;
-	GameFiles files;
 	if (!files.open(game_dir, keys, &err)) return fail(error, 1, "cannot open game files: " + err);
 	{ // older games carry their screen size in system.npk/setting.ini (SCREEN_WIDTH, SCREEN_HEIGHT)
 		std::vector<uint8_t> ini;
@@ -125,161 +165,202 @@ int run_session(const RunOptions& opt, std::string* error) {
 			if (const int w = value("SCREEN_WIDTH"), h = value("SCREEN_HEIGHT"); w >= 320 && h >= 240) Stage::kWidth = w, Stage::kHeight = h;
 		}
 	}
-	GpuContext gpu;
-	if (!gpu.init(opt.title.c_str(), Stage::kWidth, Stage::kHeight, shaders, &err)) return fail(error, 1, "init failed: " + err);
-	Renderer2D renderer;
-	if (!renderer.init(gpu, files, &err)) {
-		gpu.shutdown();
-		return fail(error, 1, "renderer init failed: " + err);
-	}
+	gpu_started = true;
+	if (!gpu.init(opt.title.c_str(), Stage::kWidth, Stage::kHeight, shaders, &err, opt.window_scene)) return fail(error, 1, "init failed: " + err);
+	if (!renderer.init(gpu, files, &err)) return fail(error, 1, "renderer init failed: " + err);
 
 	renderer.fonts().set_files(&files);
-	AudioEngine audio;
 	if (!std::getenv("OMW_NOAUDIO") && !audio.init()) std::fprintf(stderr, "no audio device (%s); sound runs silently\n", SDL_GetError());
-	int result = 0;
-	// One pass of the loop is one run of the game; a script's ::RebootRequest() + exit starts the next one from the boot script
-	// (the window, renderer and audio device stay; the stage and the script VM are rebuilt, the save files carry the state over).
-	int frame = 0;
-	bool reboot = true;
-	WindowConfig window_config;
-	while (reboot) {
-		reboot = false;
-		Stage stage;
-		ScriptHost host(*files.archive("script"));
-		host.stage = &stage;
-		host.renderer = &renderer;
-		host.audio = &audio;
-		host.files = &files;
-		host.app.window = window_config;
-#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
-		host.app.full_screen = (SDL_GetWindowFlags(gpu.window) & SDL_WINDOW_FULLSCREEN) != 0;
-		host.app.config["FullScreen"] = host.app.full_screen;
-		host.apply_window_config = [&](AppState& app) { apply_window_config(gpu.window, app); };
-#endif
-		host.enable_discovery();
-		host.verbose = opt.trace;
-		if (files.legacy()) host.color_scale = 1000.f;
-		if (!host.import("media/script/main.nut", &err)) {
-			result = fail(error, 1, "boot failed: " + err);
-			host.renderer = nullptr;
-			host.audio = nullptr;
-			break;
-		}
-
-		InputState input;
-		host.input = &input;
-		DrawList items;
-		bool running = true;
-		// Fixed-timestep loop: the game logic always advances in 1/60 s steps; rendering runs at the display's rate. A time accumulator
-		// decides how many logic steps are due per presented frame (none on a 144 Hz display half the time, several after a stall).
-		const bool realtime = opt.frames < 0 && opt.shot.empty() && opt.shots_at.empty();
-		const bool mem_stats = std::getenv("OMW_MEMSTATS") != nullptr; // prints cache/stage occupancy every 3000 frames
-		const bool render_all = std::getenv("OMW_RENDER_ALL") != nullptr; // headless runs normally skip drawing; effects that read the screen need it
-		const Uint64 step_ns = 1000000000ull / 60;
-		Uint64 last_ns = SDL_GetTicksNS(), acc_ns = step_ns;
-		int catch_up = 0;
-		for (; running && (opt.frames < 0 || frame < opt.frames);) {
-			bool present = true;
-			if (realtime) {
-				const Uint64 now = SDL_GetTicksNS();
-				acc_ns += std::min<Uint64>(now - last_ns, 250000000ull); // after a long stall, do not fast-forward
-				last_ns = now;
-				if (acc_ns < step_ns) { // no step due: show the last frame again
-					if (items.empty()) SDL_DelayNS(1000000);
-					else renderer.render_frame(items);
-					continue;
-				}
-				acc_ns -= step_ns;
-				present = acc_ns < step_ns || ++catch_up >= 4; // behind: step again before presenting (at most 4 in a row)
-				if (present) catch_up = 0;
-			}
-			for (const auto& [f, k] : opt.taps)
-				if (f == frame) input.tap_key(k);
-			for (const auto& [f, k] : opt.holds)
-				if (f == frame) input.hold_key(k);
-			for (const auto& [f, code] : opt.evals)
-				if (f == frame) host.debug_eval(code.c_str());
-			for (const auto& e : opt.eval_every)
-				if (e.period > 0 && frame >= e.first && (frame - e.first) % e.period == 0) host.debug_eval(e.code.c_str());
-			for (const auto& c : opt.mouse_cmds)
-				if (c.frame == frame) {
-					input.set_cursor(c.x, c.y);
-					if (c.click) input.tap_mouse(c.button);
-				}
-			for (const auto& c : opt.touch_cmds) {
-				if (frame != c.frame && frame != c.frame + c.frames) continue;
-				int ww = 0, wh = 0;
-				SDL_GetWindowSize(gpu.window, &ww, &wh);
-				const float s = std::min(static_cast<float>(ww) / Stage::kWidth, static_cast<float>(wh) / Stage::kHeight);
-				SDL_Event ev{};
-				ev.type = frame == c.frame ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP;
-				ev.tfinger.touchID = 1;
-				ev.tfinger.fingerID = 1 + (&c - opt.touch_cmds.data()); // each --touch is its own finger
-				ev.tfinger.x = ((ww - Stage::kWidth * s) * 0.5f + c.x * s) / ww;
-				ev.tfinger.y = ((wh - Stage::kHeight * s) * 0.5f + c.y * s) / wh;
-				SDL_PushEvent(&ev);
-			}
-			for (const auto& c : opt.auto_clicks)
-				if (frame >= c.first && (frame - c.first) % c.period == 0) {
-					input.set_cursor(c.x, c.y);
-					input.tap_mouse();
-				}
-			input.poll(gpu.window, Stage::kWidth, Stage::kHeight, 1000.f / 60.f);
-			if (input.quit) running = false;
-			stage.update_pointer(input.mouse_x, input.mouse_y);
-			if (!host.resume_frame(&err)) {
-				std::fprintf(stderr, "script error at frame %d: %s\n", frame, err.c_str());
-				break;
-			}
-			stage.update(1000.f / 60.f);
-			audio.update(1000.f / 60.f);
-			if (mem_stats && frame % 3000 == 0) {
-				const auto cs = renderer.cache_stats();
-				std::printf("[mem] frame %d: sprites %zu, textures kept %zu (%zu MB) of %zu keys, dynamic %zu\n", frame, stage.size(), cs.kept,
-							cs.kept_bytes >> 20, cs.keys, cs.dynamic);
-			}
-			items.clear();
-			stage.build_draw_list(items);
-			// A screen capture that has no picture yet is taken by the renderer, so this frame is drawn even when behind.
-			for (const RenderPass& p : items)
-				for (const DrawItem& d : p.items)
-					if (d.snap == DrawItem::Snap::Capture && d.texture && d.texture->copies == 0) present = true;
-			for (const auto& [f, path] : opt.shots_at)
-				if (f == frame) renderer.save_frame_png(items, path);
-			const bool last = opt.frames >= 0 && frame == opt.frames - 1;
-			if (last && !opt.shot.empty()) {
-				if (opt.trace) {
-					stage.dump();
-					for (const RenderPass& p : items)
-						std::printf("  pass op=%d target=%d temp=%d in=%d %dx%d items=%zu\n", static_cast<int>(p.op), p.target ? 1 : 0, p.temp_target, p.in_temp,
-									p.w, p.h, p.items.size());
-				}
-				renderer.save_frame_png(items, opt.shot);
-				std::printf("saved %s (%zu quads, %zu sprites)\n", opt.shot.c_str(), items.empty() ? size_t(0) : items.back().items.size(), stage.size());
-			} else if ((render_all || (opt.shot.empty() && opt.shots_at.empty())) && present) {
-				renderer.render_frame(items);
-			}
-			if (host.app.closing) running = false;
-			frame++;
-		}
-
-		if (host.app.reboot && !input.quit && (opt.frames < 0 || frame < opt.frames)) {
-			std::printf("[app] rebooting (frame %d)\n", frame);
-			window_config = host.app.window;
-			reboot = true;
-			continue; // the stage and the VM are destroyed here, while the renderer and audio still exist
-		}
-		if (const char* code = std::getenv("OMW_EVAL_END")) host.debug_eval(code);
-		if (opt.trace) std::printf("audio peak %.3f\n", audio.peak());
-		std::printf("stubs called:\n");
-		for (const auto& [name, n] : host.stub_calls) std::printf("  %5d  %s\n", n, name.c_str());
-		host.renderer = nullptr; // script objects are released later; they must not touch the renderer any more
-		host.audio = nullptr;
-	}
-	renderer.shutdown();
-	audio.shutdown();
-	gpu.shutdown();
-	return result;
+	return start_script(error);
 }
+
+int Session::start_script(std::string* error) {
+	stage = std::make_unique<Stage>();
+	script = std::make_unique<ScriptHost>(*files.archive("script"));
+	auto& host = *script;
+	host.stage = stage.get();
+	host.renderer = &renderer;
+	host.audio = &audio;
+	host.files = &files;
+	host.app.window = window_config;
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
+	host.app.full_screen = (SDL_GetWindowFlags(gpu.window) & SDL_WINDOW_FULLSCREEN) != 0;
+	host.app.config["FullScreen"] = host.app.full_screen;
+	host.apply_window_config = [&](AppState& app) { apply_window_config(gpu.window, app); };
+#endif
+	host.enable_discovery();
+	host.verbose = opt.trace;
+	if (files.legacy()) host.color_scale = 1000.f;
+
+	if (!host.import("media/script/main.nut", &err))
+		return fail(error, 1, "boot failed: " + err);
+	input = InputState{};
+	host.input = &input;
+	last_ns = SDL_GetTicksNS();
+	acc_ns = step_ns;
+	catch_up = 0;
+	return 0;
+}
+
+void Session::clear_script() {
+	if (script) {
+		script->renderer = nullptr;
+		script->audio = nullptr;
+	}
+	items.clear();
+	script.reset();
+	stage.reset();
+}
+
+bool Session::finish_script(std::string* error) {
+	auto& host = *script;
+	if (host.app.reboot && !input.quit && (opt.frames < 0 || frame < opt.frames)) {
+		std::printf("[app] rebooting (frame %d)\n", frame);
+		window_config = host.app.window;
+		clear_script();
+		result = start_script(error);
+		return result == 0;
+	}
+	if (const char* code = std::getenv("OMW_EVAL_END")) host.debug_eval(code);
+	if (opt.trace) std::printf("audio peak %.3f\n", audio.peak());
+	std::printf("stubs called:\n");
+	for (const auto& [name, n] : host.stub_calls) std::printf("  %5d  %s\n", n, name.c_str());
+	return false;
+}
+
+bool Session::tick(bool wait_when_idle, std::string* error) {
+	if (opt.frames >= 0 && frame >= opt.frames) return finish_script(error);
+	auto& host = *script;
+	auto& stage = *this->stage;
+	bool present = true;
+	// Fixed 60 Hz logic. Present at the display rate and limit catch-up after a stall.
+	if (realtime) {
+		const Uint64 now = SDL_GetTicksNS();
+		acc_ns += std::min<Uint64>(now - last_ns, 250000000ull);
+		last_ns = now;
+		if (acc_ns < step_ns) {
+			if (!items.empty()) renderer.render_frame(items);
+			else if (wait_when_idle) SDL_DelayNS(1000000);
+			return true;
+		}
+		acc_ns -= step_ns;
+		present = acc_ns < step_ns || ++catch_up >= 4;
+		if (present) catch_up = 0;
+	}
+	for (const auto& [f, k] : opt.taps)
+		if (f == frame) input.tap_key(k);
+	for (const auto& [f, k] : opt.holds)
+		if (f == frame) input.hold_key(k);
+	for (const auto& [f, code] : opt.evals)
+		if (f == frame) host.debug_eval(code.c_str());
+	for (const auto& e : opt.eval_every)
+		if (e.period > 0 && frame >= e.first && (frame - e.first) % e.period == 0) host.debug_eval(e.code.c_str());
+	for (const auto& c : opt.mouse_cmds)
+		if (c.frame == frame) {
+			input.set_cursor(c.x, c.y);
+			if (c.click) input.tap_mouse(c.button);
+		}
+	for (const auto& c : opt.touch_cmds) {
+		if (frame != c.frame && frame != c.frame + c.frames) continue;
+		int ww = 0, wh = 0;
+		SDL_GetWindowSize(gpu.window, &ww, &wh);
+		const float s = std::min(static_cast<float>(ww) / Stage::kWidth, static_cast<float>(wh) / Stage::kHeight);
+		SDL_Event ev{};
+		ev.type = frame == c.frame ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP;
+		ev.tfinger.touchID = 1;
+		ev.tfinger.fingerID = 1 + (&c - opt.touch_cmds.data()); // each --touch is its own finger
+		ev.tfinger.x = ((ww - Stage::kWidth * s) * 0.5f + c.x * s) / ww;
+		ev.tfinger.y = ((wh - Stage::kHeight * s) * 0.5f + c.y * s) / wh;
+		SDL_PushEvent(&ev);
+	}
+	for (const auto& c : opt.auto_clicks)
+		if (frame >= c.first && (frame - c.first) % c.period == 0) {
+			input.set_cursor(c.x, c.y);
+			input.tap_mouse();
+		}
+	input.poll(gpu.window, Stage::kWidth, Stage::kHeight, 1000.f / 60.f);
+	stage.update_pointer(input.mouse_x, input.mouse_y);
+	if (!host.resume_frame(&err)) {
+		std::fprintf(stderr, "script error at frame %d: %s\n", frame, err.c_str());
+		return finish_script(error);
+	}
+	stage.update(1000.f / 60.f);
+	audio.update(1000.f / 60.f);
+	if (mem_stats && frame % 3000 == 0) {
+		const auto cs = renderer.cache_stats();
+		std::printf("[mem] frame %d: sprites %zu, textures kept %zu (%zu MB) of %zu keys, dynamic %zu\n", frame, stage.size(), cs.kept,
+					cs.kept_bytes >> 20, cs.keys, cs.dynamic);
+	}
+	items.clear();
+	stage.build_draw_list(items);
+	// A screen capture that has no picture yet is taken by the renderer, so this frame is drawn even when behind.
+	for (const RenderPass& p : items)
+		for (const DrawItem& d : p.items)
+			if (d.snap == DrawItem::Snap::Capture && d.texture && d.texture->copies == 0) present = true;
+	for (const auto& [f, path] : opt.shots_at)
+		if (f == frame) renderer.save_frame_png(items, path);
+	const bool last = opt.frames >= 0 && frame == opt.frames - 1;
+	if (last && !opt.shot.empty()) {
+		if (opt.trace) {
+			stage.dump();
+			for (const RenderPass& p : items)
+				std::printf("  pass op=%d target=%d temp=%d in=%d %dx%d items=%zu\n", static_cast<int>(p.op), p.target ? 1 : 0, p.temp_target, p.in_temp,
+							p.w, p.h, p.items.size());
+		}
+		renderer.save_frame_png(items, opt.shot);
+		std::printf("saved %s (%zu quads, %zu sprites)\n", opt.shot.c_str(), items.empty() ? size_t(0) : items.back().items.size(), stage.size());
+	} else if ((render_all || (opt.shot.empty() && opt.shots_at.empty())) && present) {
+		renderer.render_frame(items);
+	}
+	frame++;
+	return (!input.quit && !host.app.closing) || finish_script(error);
+}
+
+#if defined(SDL_PLATFORM_IOS)
+struct IosSession {
+	Session session;
+	SessionCompletion completion;
+	void* context;
+};
+
+std::unique_ptr<IosSession> ios_session;
+
+void tick_ios_session(void*) {
+	std::string error;
+	if (ios_session->session.tick(false, &error)) return;
+	SDL_SetiOSAnimationCallback(ios_session->session.window(), 1, nullptr, nullptr);
+	const auto done = ios_session->completion;
+	void* context = ios_session->context;
+	ios_session.reset();
+	SDL_SetiOSEventPump(true);
+	done(context, error.empty() ? nullptr : error.c_str());
+}
+#endif
+
+} // namespace
+
+int run_session(const RunOptions& opt, std::string* error) {
+#if defined(SDL_PLATFORM_IOS)
+	if (ios_session) return fail(error, 1, "a game is already running");
+#endif
+	Session session(opt);
+	if (const int rc = session.start(error)) return rc;
+	while (session.tick(true, error)) {}
+	return session.result;
+}
+
+#if defined(SDL_PLATFORM_IOS)
+int start_ios_session(const RunOptions& opt, SessionCompletion completion, void* context, std::string* error) {
+	if (ios_session) return fail(error, 1, "a game is already running");
+	auto run = std::unique_ptr<IosSession>(new IosSession{Session(opt), completion, context});
+	if (const int rc = run->session.start(error)) return rc;
+	// UIKit delivers touches and orientation changes between display-link callbacks.
+	if (!SDL_SetiOSAnimationCallback(run->session.window(), 1, tick_ios_session, nullptr))
+		return fail(error, 1, SDL_GetError());
+	SDL_SetiOSEventPump(false);
+	ios_session = std::move(run);
+	return 0;
+}
+#endif
 
 } // namespace omw

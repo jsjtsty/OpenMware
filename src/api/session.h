@@ -2,6 +2,8 @@
 // command-line program (apps/openmware.cpp) and by the C API (mware.h) that the launchers call.
 #pragma once
 
+#include <SDL3/SDL_platform_defines.h>
+
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -12,6 +14,7 @@ namespace omw {
 struct RunOptions {
 	std::filesystem::path game_dir, keys, shaders, data_dir;
 	std::string title = "OpenMware";
+	void* window_scene = nullptr; // optional UIKit scene supplied by the launcher
 
 	// Developer / test options (command line only).
 	int frames = -1; // stop after N frames
@@ -34,5 +37,10 @@ struct RunOptions {
 // Returns 0 when the game ran and ended normally; otherwise a non-zero code with `*error` describing why.
 // `data_dir` (when set) becomes the working directory while the game runs: scripts keep "save/" and "temp/" there.
 int run_session(const RunOptions& opt, std::string* error);
+
+#if defined(SDL_PLATFORM_IOS)
+using SessionCompletion = void (*)(void* context, const char* error);
+int start_ios_session(const RunOptions& opt, SessionCompletion completion, void* context, std::string* error);
+#endif
 
 } // namespace omw

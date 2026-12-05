@@ -100,3 +100,5 @@
 "keys_editor_hint" = "每行输入一个 64 位十六进制密钥。";
 "keys_paste_clipboard" = "从剪贴板粘贴";
 "keys_import_file" = "从文件导入…";
+"error_game_window_unavailable" = "找不到当前启动器窗口。";
+"error_game_landscape" = "无法切换到横屏。请旋转设备后重试。";

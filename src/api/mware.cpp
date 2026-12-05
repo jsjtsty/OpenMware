@@ -24,6 +24,16 @@ void copy_message(char* dst, size_t size, const std::string& text) {
 	dst[n] = 0;
 }
 
+omw::RunOptions run_options(const mw_options& options) {
+	omw::RunOptions opt;
+	opt.game_dir = utf8_path(options.game_dir);
+	opt.keys = utf8_path(options.keys_file);
+	opt.data_dir = utf8_path(options.data_dir);
+	opt.shaders = utf8_path(options.shaders_dir);
+	if (options.window_title) opt.title = options.window_title;
+	return opt;
+}
+
 } // namespace
 
 extern "C" {
@@ -34,16 +44,32 @@ MW_API int mw_run(const mw_options* options, char* error, size_t error_size) {
 		return 2;
 	}
 	SDL_SetMainReady(); // the host application owns the process entry point
-	omw::RunOptions opt;
-	opt.game_dir = utf8_path(options->game_dir);
-	opt.keys = utf8_path(options->keys_file);
-	opt.data_dir = utf8_path(options->data_dir);
-	opt.shaders = utf8_path(options->shaders_dir);
-	if (options->window_title) opt.title = options->window_title;
+	const auto opt = run_options(*options);
 	std::string err;
 	const int rc = omw::run_session(opt, &err);
 	copy_message(error, error_size, err);
 	return rc;
+}
+
+MW_API int mw_start_ios([[maybe_unused]] const mw_options* options, [[maybe_unused]] void* window_scene,
+                       [[maybe_unused]] mw_run_completion completion, [[maybe_unused]] void* context,
+                       char* error, size_t error_size) {
+#if defined(SDL_PLATFORM_IOS)
+	if (!options || !options->game_dir || !options->keys_file || !window_scene || !completion) {
+		copy_message(error, error_size, "game_dir, keys_file, window_scene and completion are required");
+		return 2;
+	}
+	SDL_SetMainReady();
+	auto opt = run_options(*options);
+	opt.window_scene = window_scene;
+	std::string err;
+	const int rc = omw::start_ios_session(opt, completion, context, &err);
+	copy_message(error, error_size, err);
+	return rc;
+#else
+	copy_message(error, error_size, "this entry point requires iOS");
+	return 2;
+#endif
 }
 
 MW_API int mw_probe(const char* game_dir, const char* keys_file, mw_probe_result* result) {

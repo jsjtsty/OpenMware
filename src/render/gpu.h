@@ -19,7 +19,7 @@ struct GpuContext {
 	void* metallib = nullptr; // Metal: shaders.metallib, read once and shared by all shaders
 	size_t metallib_size = 0;
 
-	bool init(const char* title, int width, int height, const std::filesystem::path& shader_dir, std::string* error);
+	bool init(const char* title, int width, int height, const std::filesystem::path& shader_dir, std::string* error, void* window_scene = nullptr);
 	void shutdown();
 
 	// Loads <shader_dir>/<name><ext> (compiled by the build). Returns nullptr on failure.

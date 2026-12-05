@@ -1,7 +1,32 @@
 import SwiftUI
 
+#if os(iOS)
+import UIKit
+
+final class OrientationDelegate: NSObject, UIApplicationDelegate {
+    static var mask: UIInterfaceOrientationMask =
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
+
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.mask
+    }
+
+    @MainActor
+    static func setOrientation(_ mask: UIInterfaceOrientationMask, in scene: UIWindowScene) {
+        Self.mask = mask
+        for window in scene.windows {
+            window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask))
+    }
+}
+#endif
+
 @main
 struct OpenMwareApp: App {
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(OrientationDelegate.self) private var appDelegate
+    #endif
     @StateObject private var store = LibraryStore()
 
     var body: some Scene {

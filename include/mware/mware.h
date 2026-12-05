@@ -27,6 +27,12 @@ typedef struct mw_options {
  * is not NULL, a message (truncated to `error_size`). */
 MW_API int mw_run(const mw_options* options, char* error, size_t error_size);
 
+/* Starts an iOS game in a UIKit window scene and returns to UIKit's event loop. A non-zero return reports a startup
+ * error and never calls completion. Otherwise completion runs on the main thread after the window closes. */
+typedef void (*mw_run_completion)(void* context, const char* error);
+MW_API int mw_start_ios(const mw_options* options, void* window_scene, mw_run_completion completion, void* context,
+                        char* error, size_t error_size);
+
 typedef struct mw_probe_result {
 	int ok;           /* 1 when the archives open with the keys and the boot script is present */
 	int archives;     /* number of archives found */

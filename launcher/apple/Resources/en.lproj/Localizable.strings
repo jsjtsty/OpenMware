@@ -100,3 +100,5 @@
 "keys_editor_hint" = "Enter one 64-digit hexadecimal key per line.";
 "keys_paste_clipboard" = "Paste from Clipboard";
 "keys_import_file" = "Import from File…";
+"error_game_window_unavailable" = "The game could not find the active launcher window.";
+"error_game_landscape" = "Could not switch to landscape. Rotate the device and try again.";

@@ -379,15 +379,12 @@ final class LibraryStore: ObservableObject {
             lastError = error.localizedDescription
         }
         #else
-        // The engine runs in this process and blocks the main thread until the game window is closed (SDL pumps the
-        // UIKit run loop meanwhile). Hop out of the current SwiftUI update first.
-        DispatchQueue.main.async { [weak self] in
-            let error = Engine.run(gameDir: access.url, keys: keys, dataDir: data, shaders: shaders)
+        Task { @MainActor [weak self] in
+            let error = await Engine.run(gameDir: access.url, keys: keys, dataDir: data, shaders: shaders)
             access.stop()
             guard let self else { return }
             self.playing = nil
             self.addPlayTime(game.id, Date().timeIntervalSince(started))
-            Engine.restoreLauncherWindow()
             if let error { self.lastError = error }
         }
         #endif

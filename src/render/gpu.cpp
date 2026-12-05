@@ -5,7 +5,7 @@
 
 namespace omw {
 
-bool GpuContext::init(const char* title, int width, int height, const std::filesystem::path& dir, std::string* error) {
+bool GpuContext::init(const char* title, int width, int height, const std::filesystem::path& dir, std::string* error, [[maybe_unused]] void* window_scene) {
 	shader_dir = dir;
 	if (!SDL_Init(SDL_INIT_VIDEO)) {
 		if (error) *error = SDL_GetError();
@@ -23,13 +23,30 @@ bool GpuContext::init(const char* title, int width, int height, const std::files
 	// Metal: precompiled libraries are preferred (built by CMake on Apple hosts); the MSL source is compiled by the driver at load.
 	else if (have & SDL_GPU_SHADERFORMAT_METALLIB) { format = SDL_GPU_SHADERFORMAT_METALLIB; format_ext = ".metallib"; }
 	else if (have & SDL_GPU_SHADERFORMAT_MSL) { format = SDL_GPU_SHADERFORMAT_MSL; format_ext = ".msl"; }
-	// Phones: the game is 16:9 only. SDL's Android code overrides the manifest's orientation for a resizable window, so ask it here.
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
 	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
 #ifdef SDL_PLATFORM_MACOS
 	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
-	window = SDL_CreateWindow(title, width, height, flags);
+#if defined(SDL_PLATFORM_IOS)
+	if (window_scene) {
+		const SDL_PropertiesID props = SDL_CreateProperties();
+		if (props) {
+			if (SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WINDOWSCENE_POINTER, window_scene) &&
+				SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title) &&
+				SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width) &&
+				SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height) &&
+				SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true))
+				window = SDL_CreateWindowWithProperties(props);
+			SDL_DestroyProperties(props);
+		}
+	} else
+#endif
+	{
+		window = SDL_CreateWindow(title, width, height, flags);
+	}
 	if (!window || !SDL_ClaimWindowForGPUDevice(device, window)) {
 		if (error) *error = SDL_GetError();
 		return false;

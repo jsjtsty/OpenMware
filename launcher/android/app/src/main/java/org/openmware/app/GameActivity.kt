@@ -2,14 +2,17 @@ package org.openmware.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.SurfaceHolder
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.SDLSurface
 import org.openmware.app.data.Game
 
 /**
@@ -21,6 +24,25 @@ class GameActivity : SDLActivity() {
     private var startedAt = 0L
 
     override fun getLibraries(): Array<String> = arrayOf("SDL3", "main")
+
+    override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String) {
+        // SDL may request an orientation again when creating or resizing its native window.
+        runOnUiThread {
+            if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    override fun createSDLSurface(context: Context): SDLSurface = object : SDLSurface(context) {
+        private var started = false
+
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            // A portrait surface can arrive before Android finishes rotating this activity.
+            if (!started && width < height && !isInMultiWindowMode) return
+            super.surfaceChanged(holder, format, width, height)
+            started = true
+        }
+    }
 
     override fun getArguments(): Array<String> {
         val i = intent
