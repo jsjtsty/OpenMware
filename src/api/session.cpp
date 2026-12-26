@@ -10,6 +10,14 @@
 #include "script/host.h"
 
 #include <SDL3/SDL.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
+extern "C" {
+#include <libavutil/avutil.h>
+}
+#include <squirrel.h>
+#include <zlib.h>
+#include <zstd.h>
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +63,6 @@ public:
 		if (fd >= 0 && saved_out >= 0 && saved_err >= 0 &&
 			dup2(fd, STDOUT_FILENO) >= 0 && dup2(fd, STDERR_FILENO) >= 0) {
 			enabled = true;
-			std::fputs("[app] OpenMware started\n", stderr);
 		} else if (saved_out >= 0) {
 			dup2(saved_out, STDOUT_FILENO);
 		}
@@ -74,6 +81,36 @@ private:
 	bool enabled = false;
 };
 #endif
+
+void log_engine_info(const char* gpu_driver = nullptr, int width = 0, int height = 0) {
+#ifndef OMW_VERSION
+#define OMW_VERSION "dev"
+#endif
+	const int sdl_ver = SDL_GetVersion();
+	const char* platform = SDL_GetPlatform();
+	char target[128];
+	if (gpu_driver) std::snprintf(target, sizeof(target), "%s (%s)", platform, gpu_driver);
+	else std::snprintf(target, sizeof(target), "%s", platform);
+
+	char size[32] = "";
+	if (width > 0 && height > 0) std::snprintf(size, sizeof(size), " | %dx%d", width, height);
+
+	const char* ffmpeg_ver =
+#ifdef OMW_FFMPEG_VERSION
+		OMW_FFMPEG_VERSION;
+#else
+		av_version_info();
+#endif
+	std::fprintf(stderr, "OpenMware %s | %s | SDL %d.%d.%d | FFmpeg %s | FreeType %d.%d.%d | zstd %s | zlib %s | %s%s\n",
+				 OMW_VERSION, target,
+				 SDL_VERSIONNUM_MAJOR(sdl_ver), SDL_VERSIONNUM_MINOR(sdl_ver), SDL_VERSIONNUM_MICRO(sdl_ver),
+				 ffmpeg_ver,
+				 FREETYPE_MAJOR, FREETYPE_MINOR, FREETYPE_PATCH,
+				 ZSTD_versionString(),
+				 zlibVersion(),
+				 SQUIRREL_VERSION,
+				 size);
+}
 
 int fail(std::string* error, int code, const std::string& message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
@@ -202,7 +239,10 @@ int Session::start(std::string* error) {
 		if (ec) std::fprintf(stderr, "cannot use data dir %s: %s\n", opt.data_dir.string().c_str(), ec.message().c_str());
 	}
 
-	if (!files.open(game_dir, keys, &err)) return fail(error, 1, "cannot open game files: " + err);
+	if (!files.open(game_dir, keys, &err)) {
+		log_engine_info();
+		return fail(error, 1, "cannot open game files: " + err);
+	}
 	{ // older games carry their screen size in system.npk/setting.ini (SCREEN_WIDTH, SCREEN_HEIGHT)
 		std::vector<uint8_t> ini;
 		if (files.read("setting.ini", ini)) {
@@ -215,7 +255,11 @@ int Session::start(std::string* error) {
 		}
 	}
 	gpu_started = true;
-	if (!gpu.init(opt.title.c_str(), Stage::kWidth, Stage::kHeight, shaders, &err, opt.window_scene)) return fail(error, 1, "init failed: " + err);
+	if (!gpu.init(opt.title.c_str(), Stage::kWidth, Stage::kHeight, shaders, &err, opt.window_scene)) {
+		log_engine_info();
+		return fail(error, 1, "init failed: " + err);
+	}
+	log_engine_info(SDL_GetGPUDeviceDriver(gpu.device), Stage::kWidth, Stage::kHeight);
 	if (!renderer.init(gpu, files, &err)) return fail(error, 1, "renderer init failed: " + err);
 
 	renderer.fonts().set_files(&files);

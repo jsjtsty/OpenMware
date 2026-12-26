@@ -83,7 +83,11 @@ endif()
 # --- The game ------------------------------------------------------------------------------------
 # One run of the game (window, renderer, audio, script loop), shared by the command-line program and the library.
 add_library(omw_session STATIC src/api/session.cpp)
-target_link_libraries(omw_session PUBLIC omw_script omw_render omw_game)
+target_compile_definitions(omw_session PRIVATE OMW_VERSION="${PROJECT_VERSION}")
+if(NOT OMW_FFMPEG_ROOT AND OMW_FFMPEG_VERSION)
+	target_compile_definitions(omw_session PRIVATE OMW_FFMPEG_VERSION="${OMW_FFMPEG_VERSION}")
+endif()
+target_link_libraries(omw_session PUBLIC omw_script omw_render omw_game PRIVATE omw_ffmpeg freetype ZLIB::ZLIB)
 add_dependencies(omw_session omw_shaders)
 
 # FFmpeg (LGPL) is a set of shared libraries that ship next to whatever links them (see omw_ffmpeg_runtime below).

@@ -15,7 +15,7 @@
 已知缺口：
 
 * 大部分剧情还没有完整通关测试，可能遇到未实现的原生函数和显示问题。
-* 只有 Windows（Direct3D 12）经常在真机上运行。Vulkan/Metal 着色器，以及 Linux、macOS、Android、iOS 构建，在 CI 中能编译，但运行时只做过少量测试。
+* 只有 Windows（Direct3D 12）和 macOS（Metal）经常在真机上运行。Vulkan 着色器，以及 Linux、Android、iOS 构建，在 CI 中能编译，但运行时只做过少量测试。
 
 ## 特性
 
@@ -23,6 +23,7 @@
 * 基于 SDL3 GPU 的渲染器（Vulkan、Direct3D 12、Metal），HLSL 着色器以 SPIR-V、DXIL、MSL 三种格式预编译随仓库提供
 * 文字排版与标记、贝塞尔路径、模糊/调色/扭曲特效，通过精简版 FFmpeg 解码 WMV3/VC-1 视频
 * 按字节预算管理的纹理与音频缓存；剧情触发退出后，手动重新启动游戏即可进入下一周目
+* 启动时在日志中输出引擎版本、平台/GPU 后端、分辨率以及主要依赖版本（SDL、FFmpeg、FreeType、zstd、zlib、Squirrel）
 
 ## 构建
 

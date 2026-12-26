@@ -15,7 +15,7 @@ Work in progress. The engine boots the game and plays the title, the prologue, t
 Known gaps:
 
 * Large parts of the story have not been played through; expect missing natives and glitches.
-* Only Windows (Direct3D 12) is regularly run on real hardware. The Vulkan/Metal shaders and the Linux, macOS, Android and iOS builds compile in CI but are only lightly tested at runtime.
+* Only Windows (Direct3D 12) and macOS (Metal) are regularly run on real hardware. The Vulkan shaders and the Linux, Android and iOS builds compile in CI but are only lightly tested at runtime.
 
 ## Features
 
@@ -23,6 +23,7 @@ Known gaps:
 * SDL3 GPU renderer (Vulkan, Direct3D 12, Metal) with HLSL shaders shipped pre-compiled as SPIR-V, DXIL and MSL
 * Text layout and markup, bezier paths, blur/colour/warp effects, WMV3/VC-1 video via a minimal FFmpeg
 * Byte-budgeted caches for textures and decoded sound; story-triggered exits resume on the next manual launch
+* Startup log banner reporting the engine version, platform/GPU backend, resolution and dependency versions (SDL, FFmpeg, FreeType, zstd, zlib, Squirrel)
 
 ## Building
 
