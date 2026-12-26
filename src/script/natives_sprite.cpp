@@ -344,10 +344,17 @@ SQInteger is_fading(HSQUIRRELVM v) { sq_pushbool(v, spr(v)->fade.active); return
 SQInteger is_scaling(HSQUIRRELVM v) { sq_pushbool(v, spr(v)->scale.active); return 1; }
 SQInteger is_rotating(HSQUIRRELVM v) { sq_pushbool(v, spr(v)->rotate.active); return 1; }
 
+SQInteger set_mask(HSQUIRRELVM v) { // (sprite name)
+	const std::string name = arg_string(v, 2);
+	spr(v)->mask = host().stage && !name.empty() ? host().stage->find(name) : nullptr;
+	return 0;
+}
+
 } // namespace
 
 void register_sprite_property_methods(ScriptHost& h) {
 	h.add_method("setSurface", set_surface); // sprites and texts alike
+	h.add_method("setMask", set_mask);
 	h.add_method("setUVOffset", set_uv_offset);
 	h.add_method("setTextureFiltering", target_noop); // the stage always samples bilinearly
 	// setCenter (x, y), used by the older games for the origin of a sprite: how it differs from setPivot is not verified yet, so
@@ -405,11 +412,6 @@ SQInteger is_up(HSQUIRRELVM v) { // left button released over the sprite
 }
 SQInteger ret_null(HSQUIRRELVM) { return 0; }
 
-SQInteger set_mask(HSQUIRRELVM v) { // (sprite name)
-	const std::string name = arg_string(v, 2);
-	spr(v)->mask = host().stage && !name.empty() ? host().stage->find(name) : nullptr;
-	return 0;
-}
 SQInteger set_displacement_map(HSQUIRRELVM v) {
 	const std::string name = arg_string(v, 2);
 	spr(v)->displacement = host().stage && !name.empty() ? host().stage->find(name) : nullptr;
@@ -731,7 +733,6 @@ static void register_sprite_members(ScriptHost& h, SQFUNCTION constructor, bool 
 	h.add_method("setColor", set_color);
 	h.add_method("getColor", get_color);
 	h.add_method("isDeletedTexture", is_deleted_texture);
-	h.add_method("setMask", set_mask);
 	h.add_method("setDisplacementMap", set_displacement_map);
 	h.add_method("transition", transition);
 	h.add_method("isTransitioning", is_transitioning);
