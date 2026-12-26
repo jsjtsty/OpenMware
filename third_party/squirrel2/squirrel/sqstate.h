@@ -9,26 +9,6 @@ struct SQTable;
 //max number of character for a printed number
 #define NUMBER_MAX_CHAR 50
 
-inline SQAbiMode SQDefaultAbiMode()
-{
-	return (sizeof(void*) == 8) ? SQ_ABI_64 : SQ_ABI_32;
-}
-
-inline SQUnsignedInteger SQAbiUnsignedMax(SQAbiMode abi)
-{
-	return (abi == SQ_ABI_32) ? (SQUnsignedInteger)0xFFFFFFFFu : (SQUnsignedInteger)0xFFFFFFFFFFFFFFFFull;
-}
-
-inline SQInteger SQAbiNormalizeInteger(SQInteger value, SQAbiMode abi)
-{
-	return (abi == SQ_ABI_32) ? (SQInteger)(SQInt32)value : value;
-}
-
-inline SQUnsignedInteger SQAbiNormalizeUnsigned(SQUnsignedInteger value, SQAbiMode abi)
-{
-	return (abi == SQ_ABI_32) ? (SQUnsignedInteger)(uint32_t)value : value;
-}
-
 struct StringTable
 {
 	StringTable();
@@ -79,8 +59,6 @@ struct SQSharedState
 	SQSharedState();
 	~SQSharedState();
 	void Init();
-	void SetAbiMode(SQAbiMode abi) { _abi_mode = abi; }
-	SQAbiMode GetAbiMode() const { return _abi_mode; }
 public:
 	SQChar* GetScratchPad(SQInteger size);
 	SQInteger GetMetaMethodIdxByName(const SQObjectPtr &name);
@@ -126,7 +104,6 @@ public:
 	SQPRINTFUNCTION _printfunc;
 	bool _debuginfo;
 	bool _notifyallexceptions;
-	SQAbiMode _abi_mode;
 private:
 	SQChar *_scratchpad;
 	SQInteger _scratchpadsize;
@@ -160,7 +137,7 @@ extern SQObjectPtr _minusone_;
 
 bool CompileTypemask(SQIntVec &res,const SQChar *typemask);
 
-void *sq_vm_malloc(SQUnsignedInteger size);
-void *sq_vm_realloc(void *p,SQUnsignedInteger oldsize,SQUnsignedInteger size);
-void sq_vm_free(void *p,SQUnsignedInteger size);
+void *sq_vm_malloc(size_t size);
+void *sq_vm_realloc(void *p,size_t oldsize,size_t size);
+void sq_vm_free(void *p,size_t size);
 #endif //_SQSTATE_H_

@@ -1,7 +1,7 @@
-libtotono squirrel2 fork
+OpenMware squirrel2 fork
 
 This directory contains a maintained fork of Squirrel 2.2.4, adapted for the
-current libtotono workspace.
+OpenMware game runtime.
 
 What changed
 ------------
@@ -9,7 +9,7 @@ What changed
 - Modern CMake build.
 - C++20 compatibility.
 - Static and shared library builds.
-- Runtime ABI selection for 32-bit and 64-bit bytecode handling.
+- Fixed 32-bit integers, floats and bytecode with native-width pointers.
 - Internal warning cleanup and safer formatting helpers.
 
 Build requirements
@@ -17,15 +17,6 @@ Build requirements
 
 - CMake 3.20 or newer.
 - A C++20-capable compiler.
-
-Current verified environment
-----------------------------
-
-- macOS with AppleClang 21.0.0.21000101.
-- CMake 3.20+.
-- Build modes verified:
-  - static library
-  - shared library
 
 Build usage
 -----------
@@ -44,19 +35,17 @@ cmake -S . -B build-shared -DSQUIRREL2_BUILD_SHARED=ON
 cmake --build build-shared
 ```
 
-ABI selection
--------------
+Embedding
+---------
 
-The VM can be created with an explicit ABI mode:
+Use sq_open, sq_newthread, sq_readclosure and sq_writeclosure. The runtime
+ABI selector and the corresponding _ex functions have been removed. Rebuild
+all native bindings against this header. The shared library ABI is now 3.
+The Squirrel language version remains 2.2.4.
 
-- `sq_open_ex(initialstacksize, SQ_ABI_32)`
-- `sq_open_ex(initialstacksize, SQ_ABI_64)`
-- `sq_newthread_ex(friendvm, initialstacksize, abi)`
-- `sq_setabi(vm, abi)`
-- `sq_getabi(vm)`
-
-The runtime ABI is independent from the host compiler architecture. This lets
-the VM simulate 32-bit or 64-bit bytecode behavior explicitly.
+SQInteger and SQUnsignedInteger are 32 bits on every host. SQFloat is float.
+SQHash and SQRawObjectVal hold a full pointer. A 64-bit application can run
+the game's 32-bit scripts directly with its normal compiler and libraries.
 
 Notes
 -----

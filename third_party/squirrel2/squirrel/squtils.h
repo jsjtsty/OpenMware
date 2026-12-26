@@ -3,10 +3,11 @@
 #define _SQUTILS_H_
 
 #include <utility>
+#include <stddef.h>
 
-void *sq_vm_malloc(SQUnsignedInteger size);
-void *sq_vm_realloc(void *p,SQUnsignedInteger oldsize,SQUnsignedInteger size);
-void sq_vm_free(void *p,SQUnsignedInteger size);
+void *sq_vm_malloc(size_t size);
+void *sq_vm_realloc(void *p,size_t oldsize,size_t size);
+void sq_vm_free(void *p,size_t size);
 
 #define sq_new(__ptr,__type) {__ptr=(__type *)sq_vm_malloc(sizeof(__type));new (__ptr) __type;}
 #define sq_delete(__ptr,__type) {__ptr->~__type();sq_vm_free(__ptr,sizeof(__type));}

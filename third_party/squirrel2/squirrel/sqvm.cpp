@@ -34,36 +34,20 @@ void SQVM::ClearStack(SQInteger last_top)
 bool SQVM::BW_OP(SQUnsignedInteger op,SQObjectPtr &trg,const SQObjectPtr &o1,const SQObjectPtr &o2)
 {
 	SQInteger res;
-	SQInteger i1 = _integer(o1), i2 = _integer(o2);
 	if((type(o1)==OT_INTEGER) && (type(o2)==OT_INTEGER))
 	{
-		if(_sharedstate->GetAbiMode() == SQ_ABI_32) {
-			uint32_t u1 = (uint32_t)i1;
-			uint32_t u2 = (uint32_t)i2;
-			switch(op) {
-				case BW_AND:	res = (SQInteger)(u1 & u2); break;
-				case BW_OR:		res = (SQInteger)(u1 | u2); break;
-				case BW_XOR:	res = (SQInteger)(u1 ^ u2); break;
-				case BW_SHIFTL:	res = (SQInteger)(u1 << (u2 & 31)); break;
-				case BW_SHIFTR:	res = (SQInteger)(((int32_t)u1) >> (u2 & 31)); break;
-				case BW_USHIFTR:res = (SQInteger)(u1 >> (u2 & 31)); break;
-				default: { Raise_Error(_SC("internal vm error bitwise op failed")); return false; }
-			}
-			res = SQAbiNormalizeInteger(res, _sharedstate->GetAbiMode());
-			trg = res;
-			return true;
-		}
+		const SQInteger i1 = _integer(o1), i2 = _integer(o2);
+		const uint32_t u1 = i1, u2 = i2;
 		switch(op) {
-			case BW_AND:	res = i1 & i2; break;
-			case BW_OR:		res = i1 | i2; break;
-			case BW_XOR:	res = i1 ^ i2; break;
-			case BW_SHIFTL:	res = i1 << i2; break;
-			case BW_SHIFTR:	res = i1 >> i2; break;
-			case BW_USHIFTR:res = (SQInteger)(*((SQUnsignedInteger*)&i1) >> i2); break;
-				default: { Raise_Error(_SC("internal vm error bitwise op failed")); return false; }
+			case BW_AND: res = i1 & i2; break;
+			case BW_OR: res = i1 | i2; break;
+			case BW_XOR: res = i1 ^ i2; break;
+			case BW_SHIFTL: res = SQInteger(u1 << (u2 & 31)); break;
+			case BW_SHIFTR: res = i1 >> (u2 & 31); break;
+			case BW_USHIFTR: res = SQInteger(u1 >> (u2 & 31)); break;
+			default: { Raise_Error(_SC("internal vm error bitwise op failed")); return false; }
 		}
-		res = SQAbiNormalizeInteger(res, _sharedstate->GetAbiMode());
-	} 
+	}
 	else { Raise_Error(_SC("bitwise op between '%s' and '%s'"),GetTypeName(o1),GetTypeName(o2)); return false;}
 	trg = res;
 	return true;
@@ -73,22 +57,24 @@ bool SQVM::ARITH_OP(SQUnsignedInteger op,SQObjectPtr &trg,const SQObjectPtr &o1,
 {
 	if(sq_isnumeric(o1) && sq_isnumeric(o2)) {
 			if((type(o1)==OT_INTEGER) && (type(o2)==OT_INTEGER)) {
-				SQInteger res, i1 = _integer(o1), i2 = _integer(o2);
+				// Unsigned operations wrap modulo 2^32. Widen division and remainder
+				// so INT32_MIN / -1 and INT32_MIN % -1 are defined too.
+				const SQInteger i1 = _integer(o1), i2 = _integer(o2);
 				switch(op) {
-				case '+': res = i1 + i2; break;
-				case '-': res = i1 - i2; break;
-				case '/': if(i2 == 0) { Raise_Error(_SC("division by zero")); return false; }
-					res = i1 / i2; 
+				case '+': trg = SQInteger(uint32_t(i1) + uint32_t(i2)); break;
+				case '-': trg = SQInteger(uint32_t(i1) - uint32_t(i2)); break;
+				case '*': trg = SQInteger(uint32_t(i1) * uint32_t(i2)); break;
+				case '/':
+					if(i2 == 0) { Raise_Error(_SC("division by zero")); return false; }
+					trg = SQInteger(int64_t(i1) / i2);
 					break;
-				case '*': res = i1 * i2; break;
-				case '%': if(i2 == 0) { Raise_Error(_SC("modulo by zero")); return false; }
-					res = i1 % i2; 
+				case '%':
+					if(i2 == 0) { Raise_Error(_SC("modulo by zero")); return false; }
+					trg = SQInteger(int64_t(i1) % i2);
 					break;
-					default: res = 0xDEADBEEF;
-					}
-					res = SQAbiNormalizeInteger(res, _sharedstate->GetAbiMode());
-					trg = res;
-				}else{
+				default: Raise_Error(_SC("invalid arithmetic operation")); return false;
+				}
+			} else {
 				SQFloat res, f1 = tofloat(o1), f2 = tofloat(o2);
 				switch(op) {
 				case '+': res = f1 + f2; break;
@@ -170,7 +156,7 @@ bool SQVM::NEG_OP(SQObjectPtr &trg,const SQObjectPtr &o)
 	
 	switch(type(o)) {
 	case OT_INTEGER:
-		trg = SQAbiNormalizeInteger(-_integer(o), _sharedstate->GetAbiMode());
+		trg = SQInteger(0u - uint32_t(_integer(o)));
 		return true;
 	case OT_FLOAT:
 		trg = -_float(o);
@@ -201,7 +187,7 @@ bool SQVM::ObjCmp(const SQObjectPtr &o1,const SQObjectPtr &o2,SQInteger &result)
 		case OT_STRING:
 			_RET_SUCCEED(scstrcmp(_stringval(o1),_stringval(o2)));
 		case OT_INTEGER:
-			_RET_SUCCEED(_integer(o1)-_integer(o2));
+			_RET_SUCCEED((_integer(o1) < _integer(o2)) ? -1 : 1);
 		case OT_FLOAT:
 			_RET_SUCCEED((_float(o1)<_float(o2))?-1:1);
 		case OT_TABLE:

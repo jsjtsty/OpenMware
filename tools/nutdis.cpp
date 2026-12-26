@@ -76,9 +76,9 @@ int main(int argc, char** argv) {
 	std::vector<unsigned char> d(8 << 20);
 	const size_t n = fread(d.data(), 1, d.size(), f);
 	fclose(f);
-	HSQUIRRELVM vm = sq_open_ex(1024, SQ_ABI_32);
+	HSQUIRRELVM vm = sq_open(1024);
 	R r{d.data(), n, 16};
-	if (SQ_FAILED(sq_readclosure_ex(vm, rd, &r, SQ_ABI_32))) { fputs("load failed\n", stderr); return 1; }
+	if (SQ_FAILED(sq_readclosure(vm, rd, &r))) { fputs("load failed\n", stderr); return 1; }
 	dump(_funcproto(_closure(vm->GetUp(-1))->_function), 0);
 	return 0;
 }

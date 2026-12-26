@@ -17,7 +17,7 @@ option(OMW_BUILD_TOOLS "Build the developer tools" ${_omw_tools_default})
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(cmake/Dependencies.cmake) # SDL3, zstd, zlib, FreeType, FFmpeg
 
-# Squirrel 2.2.4 fork (32/64-bit bytecode ABI selectable at runtime via sq_open_ex).
+# Squirrel 2.2.4 with 32-bit game bytecode and native host pointers.
 add_subdirectory(third_party/squirrel2 EXCLUDE_FROM_ALL)
 
 if(MSVC)
@@ -158,6 +158,9 @@ endforeach()
 
 # Standalone engine tests.
 if(OMW_BUILD_TOOLS)
+	add_executable(test_squirrel tests/test_squirrel.cpp)
+	target_link_libraries(test_squirrel PRIVATE squirrel2::squirrel2)
+
 	add_executable(test_audio tests/test_audio.cpp)
 	target_link_libraries(test_audio PRIVATE omw_audio)
 

@@ -211,7 +211,7 @@ void SQFuncState::Dump(SQFunctionProto *func)
 
 SQInteger SQFuncState::GetNumericConstant(const SQInteger cons)
 {
-	return GetConstant(SQObjectPtr(SQAbiNormalizeInteger(cons, _sharedstate->GetAbiMode())));
+	return GetConstant(SQObjectPtr(cons));
 }
 
 SQInteger SQFuncState::GetNumericConstant(const SQFloat cons)

@@ -23,7 +23,7 @@ bool str2num(const SQChar *s,SQObjectPtr &res)
 		return true;
 	}
 	else{
-		SQInteger r = SQInteger(scstrtol(s,&end,10));
+		SQInteger r = SQInteger(scstrtoll(s,&end,10));
 		if(s == end) return false;
 		res = r;
 		return true;
@@ -265,7 +265,7 @@ void sq_base_register(HSQUIRRELVM v)
 	sq_pushinteger(v,sizeof(SQChar));
 	sq_createslot(v,-3);
 	sq_pushstring(v,_SC("_intsize_"),-1);
-	sq_pushinteger(v,sq_getabi(v) / 8);
+	sq_pushinteger(v,sizeof(SQInteger));
 	sq_createslot(v,-3);
 	sq_pushstring(v,_SC("_floatsize_"),-1);
 	sq_pushinteger(v,sizeof(SQFloat));

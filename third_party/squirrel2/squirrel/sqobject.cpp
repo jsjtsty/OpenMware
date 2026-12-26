@@ -24,69 +24,23 @@ static bool ReadFixedUInt32(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,uint3
 	return SafeRead(v, read, up, &value, sizeof(value));
 }
 
-static bool WriteAbiInteger(HSQUIRRELVM v,SQWRITEFUNC write,SQUserPointer up,SQInteger value,SQAbiMode abi)
+static bool WriteInt32(HSQUIRRELVM v,SQWRITEFUNC write,SQUserPointer up,SQInteger value)
 {
-	if(abi == SQ_ABI_32) {
-		int32_t wire = (int32_t)value;
-		return SafeWrite(v, write, up, &wire, sizeof(wire));
-	}
-	int64_t wire = (int64_t)value;
-	return SafeWrite(v, write, up, &wire, sizeof(wire));
+	return SafeWrite(v, write, up, &value, sizeof(value));
 }
 
-static bool ReadAbiInteger(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,SQInteger &value,SQAbiMode abi)
+static bool ReadInt32(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,SQInteger &value)
 {
-	if(abi == SQ_ABI_32) {
-		int32_t wire = 0;
-		if(!SafeRead(v, read, up, &wire, sizeof(wire))) {
-			return false;
-		}
-		value = (SQInteger)wire;
-		return true;
-	}
-	int64_t wire = 0;
-	if(!SafeRead(v, read, up, &wire, sizeof(wire))) {
-		return false;
-	}
-	value = (SQInteger)wire;
-	return true;
+	return SafeRead(v, read, up, &value, sizeof(value));
 }
 
-static bool WriteAbiUnsigned(HSQUIRRELVM v,SQWRITEFUNC write,SQUserPointer up,SQUnsignedInteger value,SQAbiMode abi)
-{
-	if(abi == SQ_ABI_32) {
-		uint32_t wire = (uint32_t)value;
-		return SafeWrite(v, write, up, &wire, sizeof(wire));
-	}
-	uint64_t wire = (uint64_t)value;
-	return SafeWrite(v, write, up, &wire, sizeof(wire));
-}
-
-static bool ReadAbiUnsigned(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,SQUnsignedInteger &value,SQAbiMode abi)
-{
-	if(abi == SQ_ABI_32) {
-		uint32_t wire = 0;
-		if(!SafeRead(v, read, up, &wire, sizeof(wire))) {
-			return false;
-		}
-		value = (SQUnsignedInteger)wire;
-		return true;
-	}
-	uint64_t wire = 0;
-	if(!SafeRead(v, read, up, &wire, sizeof(wire))) {
-		return false;
-	}
-	value = (SQUnsignedInteger)wire;
-	return true;
-}
-
-static bool WriteAbiBool(HSQUIRRELVM v,SQWRITEFUNC write,SQUserPointer up,bool value)
+static bool WriteBool(HSQUIRRELVM v,SQWRITEFUNC write,SQUserPointer up,bool value)
 {
 	uint8_t wire = value ? 1u : 0u;
 	return SafeWrite(v, write, up, &wire, sizeof(wire));
 }
 
-static bool ReadAbiBool(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,bool &value)
+static bool ReadBool(HSQUIRRELVM v,SQREADFUNC read,SQUserPointer up,bool &value)
 {
 	uint8_t wire = 0;
 	if(!SafeRead(v, read, up, &wire, sizeof(wire))) {
@@ -145,7 +99,7 @@ SQInteger SQString::Next(const SQObjectPtr &refpos, SQObjectPtr &outkey, SQObjec
 {
 	SQInteger idx = (SQInteger)TranslateIndex(refpos);
 	while(idx < _len){
-		outkey = SQAbiNormalizeInteger((SQInteger)idx, _sharedstate->GetAbiMode());
+		outkey = (SQInteger)idx;
 		outval = SQInteger(_val[idx]);
 		//return idx for the next iteration
 		return ++idx;
@@ -347,16 +301,16 @@ bool CheckTag(HSQUIRRELVM v,SQWRITEFUNC read,SQUserPointer up,uint32_t tag)
 	return true;
 }
 
-bool WriteObject(HSQUIRRELVM v,SQUserPointer up,SQWRITEFUNC write,SQObjectPtr &o,SQAbiMode abi)
+bool WriteObject(HSQUIRRELVM v,SQUserPointer up,SQWRITEFUNC write,SQObjectPtr &o)
 {
 	_CHECK_IO(SafeWrite(v,write,up,&type(o),sizeof(SQObjectType)));
 	switch(type(o)){
 	case OT_STRING:
-		_CHECK_IO(WriteAbiInteger(v,write,up,_string(o)->_len,abi));
+		_CHECK_IO(WriteInt32(v,write,up,_string(o)->_len));
 		_CHECK_IO(SafeWrite(v,write,up,_stringval(o),rsl(_string(o)->_len)));
 		break;
 	case OT_INTEGER:
-		_CHECK_IO(WriteAbiInteger(v,write,up,_integer(o),abi));break;
+		_CHECK_IO(WriteInt32(v,write,up,_integer(o)));break;
 	case OT_FLOAT:
 		_CHECK_IO(SafeWrite(v,write,up,&_float(o),sizeof(SQFloat)));break;
 	case OT_NULL:
@@ -368,21 +322,21 @@ bool WriteObject(HSQUIRRELVM v,SQUserPointer up,SQWRITEFUNC write,SQObjectPtr &o
 	return true;
 }
 
-bool ReadObject(HSQUIRRELVM v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &o,SQAbiMode abi)
+bool ReadObject(HSQUIRRELVM v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &o)
 {
 	SQObjectType t;
 	_CHECK_IO(SafeRead(v,read,up,&t,sizeof(SQObjectType)));
 	switch(t){
 	case OT_STRING:{
 		SQInteger len;
-		_CHECK_IO(ReadAbiInteger(v,read,up,len,abi));
+		_CHECK_IO(ReadInt32(v,read,up,len));
 		_CHECK_IO(SafeRead(v,read,up,_ss(v)->GetScratchPad(rsl(len)),rsl(len)));
 		o=SQString::Create(_ss(v),_ss(v)->GetScratchPad(-1),len);
 				   }
 		break;
 	case OT_INTEGER:{
 		SQInteger i;
-		_CHECK_IO(ReadAbiInteger(v,read,up,i,abi)); o = i; break;
+		_CHECK_IO(ReadInt32(v,read,up,i)); o = i; break;
 					}
 	case OT_FLOAT:{
 		SQFloat f;
@@ -398,79 +352,79 @@ bool ReadObject(HSQUIRRELVM v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &o,SQ
 	return true;
 }
 
-bool SQClosure::Save(SQVM *v,SQUserPointer up,SQWRITEFUNC write,SQAbiMode abi)
+bool SQClosure::Save(SQVM *v,SQUserPointer up,SQWRITEFUNC write)
 {
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_HEAD));
 	_CHECK_IO(WriteTag(v,write,up,(uint32_t)sizeof(SQChar)));
-	_CHECK_IO(_funcproto(_function)->Save(v,up,write,abi));
+	_CHECK_IO(_funcproto(_function)->Save(v,up,write));
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_TAIL));
 	return true;
 }
 
-bool SQClosure::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &ret,SQAbiMode abi)
+bool SQClosure::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &ret)
 {
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_HEAD));
 	_CHECK_IO(CheckTag(v,read,up,(uint32_t)sizeof(SQChar)));
 	SQObjectPtr func;
-	_CHECK_IO(SQFunctionProto::Load(v,up,read,func,abi));
+	_CHECK_IO(SQFunctionProto::Load(v,up,read,func));
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_TAIL));
 	ret = SQClosure::Create(_ss(v),_funcproto(func));
 	return true;
 }
 
-bool SQFunctionProto::Save(SQVM *v,SQUserPointer up,SQWRITEFUNC write,SQAbiMode abi)
+bool SQFunctionProto::Save(SQVM *v,SQUserPointer up,SQWRITEFUNC write)
 {
 	SQInteger i,nliterals = _nliterals,nparameters = _nparameters;
 	SQInteger noutervalues = _noutervalues,nlocalvarinfos = _nlocalvarinfos;
 	SQInteger nlineinfos=_nlineinfos,ninstructions = _ninstructions,nfunctions=_nfunctions;
 	SQInteger ndefaultparams = _ndefaultparams;
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
-	_CHECK_IO(WriteObject(v,up,write,_sourcename,abi));
-	_CHECK_IO(WriteObject(v,up,write,_name,abi));
+	_CHECK_IO(WriteObject(v,up,write,_sourcename));
+	_CHECK_IO(WriteObject(v,up,write,_name));
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
-	_CHECK_IO(WriteAbiInteger(v,write,up,nliterals,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,nparameters,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,noutervalues,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,nlocalvarinfos,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,nlineinfos,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,ndefaultparams,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,ninstructions,abi));
-	_CHECK_IO(WriteAbiInteger(v,write,up,nfunctions,abi));
+	_CHECK_IO(WriteInt32(v,write,up,nliterals));
+	_CHECK_IO(WriteInt32(v,write,up,nparameters));
+	_CHECK_IO(WriteInt32(v,write,up,noutervalues));
+	_CHECK_IO(WriteInt32(v,write,up,nlocalvarinfos));
+	_CHECK_IO(WriteInt32(v,write,up,nlineinfos));
+	_CHECK_IO(WriteInt32(v,write,up,ndefaultparams));
+	_CHECK_IO(WriteInt32(v,write,up,ninstructions));
+	_CHECK_IO(WriteInt32(v,write,up,nfunctions));
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i=0;i<nliterals;i++){
-		_CHECK_IO(WriteObject(v,up,write,_literals[i],abi));
+		_CHECK_IO(WriteObject(v,up,write,_literals[i]));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i=0;i<nparameters;i++){
-		_CHECK_IO(WriteObject(v,up,write,_parameters[i],abi));
+		_CHECK_IO(WriteObject(v,up,write,_parameters[i]));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i=0;i<noutervalues;i++){
 		_CHECK_IO(WriteFixedUInt32(v,write,up,(uint32_t)_outervalues[i]._type));
-		_CHECK_IO(WriteObject(v,up,write,_outervalues[i]._src,abi));
-		_CHECK_IO(WriteObject(v,up,write,_outervalues[i]._name,abi));
+		_CHECK_IO(WriteObject(v,up,write,_outervalues[i]._src));
+		_CHECK_IO(WriteObject(v,up,write,_outervalues[i]._name));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i=0;i<nlocalvarinfos;i++){
 		SQLocalVarInfo &lvi=_localvarinfos[i];
-		_CHECK_IO(WriteObject(v,up,write,lvi._name,abi));
-		_CHECK_IO(WriteAbiUnsigned(v,write,up,lvi._pos,abi));
-		_CHECK_IO(WriteAbiUnsigned(v,write,up,lvi._start_op,abi));
-		_CHECK_IO(WriteAbiUnsigned(v,write,up,lvi._end_op,abi));
+		_CHECK_IO(WriteObject(v,up,write,lvi._name));
+		_CHECK_IO(WriteFixedUInt32(v,write,up,lvi._pos));
+		_CHECK_IO(WriteFixedUInt32(v,write,up,lvi._start_op));
+		_CHECK_IO(WriteFixedUInt32(v,write,up,lvi._end_op));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i = 0; i < nlineinfos; i++) {
-		_CHECK_IO(WriteAbiInteger(v,write,up,_lineinfos[i]._line,abi));
-		_CHECK_IO(WriteAbiInteger(v,write,up,_lineinfos[i]._op,abi));
+		_CHECK_IO(WriteInt32(v,write,up,_lineinfos[i]._line));
+		_CHECK_IO(WriteInt32(v,write,up,_lineinfos[i]._op));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i = 0; i < ndefaultparams; i++) {
-		_CHECK_IO(WriteAbiInteger(v,write,up,_defaultparams[i],abi));
+		_CHECK_IO(WriteInt32(v,write,up,_defaultparams[i]));
 	}
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
@@ -485,15 +439,15 @@ bool SQFunctionProto::Save(SQVM *v,SQUserPointer up,SQWRITEFUNC write,SQAbiMode 
 
 	_CHECK_IO(WriteTag(v,write,up,SQ_CLOSURESTREAM_PART));
 	for(i=0;i<nfunctions;i++){
-		_CHECK_IO(_funcproto(_functions[i])->Save(v,up,write,abi));
+		_CHECK_IO(_funcproto(_functions[i])->Save(v,up,write));
 	}
-	_CHECK_IO(WriteAbiInteger(v,write,up,_stacksize,abi));
-	_CHECK_IO(WriteAbiBool(v,write,up,_bgenerator));
-	_CHECK_IO(WriteAbiBool(v,write,up,_varparams));
+	_CHECK_IO(WriteInt32(v,write,up,_stacksize));
+	_CHECK_IO(WriteBool(v,write,up,_bgenerator));
+	_CHECK_IO(WriteBool(v,write,up,_varparams));
 	return true;
 }
 
-bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &ret,SQAbiMode abi)
+bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr &ret)
 {
 	SQInteger i, nliterals,nparameters;
 	SQInteger noutervalues ,nlocalvarinfos ;
@@ -501,18 +455,18 @@ bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr 
 	SQObjectPtr sourcename, name;
 	SQObjectPtr o;
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
-	_CHECK_IO(ReadObject(v, up, read, sourcename, abi));
-	_CHECK_IO(ReadObject(v, up, read, name, abi));
+	_CHECK_IO(ReadObject(v, up, read, sourcename));
+	_CHECK_IO(ReadObject(v, up, read, name));
 	
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
-	_CHECK_IO(ReadAbiInteger(v,read,up,nliterals,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,nparameters,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,noutervalues,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,nlocalvarinfos,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,nlineinfos,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,ndefaultparams,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,ninstructions,abi));
-	_CHECK_IO(ReadAbiInteger(v,read,up,nfunctions,abi));
+	_CHECK_IO(ReadInt32(v,read,up,nliterals));
+	_CHECK_IO(ReadInt32(v,read,up,nparameters));
+	_CHECK_IO(ReadInt32(v,read,up,noutervalues));
+	_CHECK_IO(ReadInt32(v,read,up,nlocalvarinfos));
+	_CHECK_IO(ReadInt32(v,read,up,nlineinfos));
+	_CHECK_IO(ReadInt32(v,read,up,ndefaultparams));
+	_CHECK_IO(ReadInt32(v,read,up,ninstructions));
+	_CHECK_IO(ReadInt32(v,read,up,nfunctions));
 	
 
 	SQFunctionProto *f = SQFunctionProto::Create(ninstructions,nliterals,nparameters,
@@ -524,13 +478,13 @@ bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr 
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 
 	for(i = 0;i < nliterals; i++){
-		_CHECK_IO(ReadObject(v, up, read, o, abi));
+		_CHECK_IO(ReadObject(v, up, read, o));
 		f->_literals[i] = o;
 	}
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 
 	for(i = 0; i < nparameters; i++){
-		_CHECK_IO(ReadObject(v, up, read, o, abi));
+		_CHECK_IO(ReadObject(v, up, read, o));
 		f->_parameters[i] = o;
 	}
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
@@ -539,29 +493,29 @@ bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr 
 		uint32_t type;
 		SQObjectPtr name;
 		_CHECK_IO(ReadFixedUInt32(v,read,up,type));
-		_CHECK_IO(ReadObject(v, up, read, o, abi));
-		_CHECK_IO(ReadObject(v, up, read, name, abi));
+		_CHECK_IO(ReadObject(v, up, read, o));
+		_CHECK_IO(ReadObject(v, up, read, name));
 		f->_outervalues[i] = SQOuterVar(name,o, (SQOuterType)type);
 	}
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 
 	for(i = 0; i < nlocalvarinfos; i++){
 		SQLocalVarInfo lvi;
-		_CHECK_IO(ReadObject(v, up, read, lvi._name, abi));
-		_CHECK_IO(ReadAbiUnsigned(v,read,up,lvi._pos,abi));
-		_CHECK_IO(ReadAbiUnsigned(v,read,up,lvi._start_op,abi));
-		_CHECK_IO(ReadAbiUnsigned(v,read,up,lvi._end_op,abi));
+		_CHECK_IO(ReadObject(v, up, read, lvi._name));
+		_CHECK_IO(ReadFixedUInt32(v,read,up,lvi._pos));
+		_CHECK_IO(ReadFixedUInt32(v,read,up,lvi._start_op));
+		_CHECK_IO(ReadFixedUInt32(v,read,up,lvi._end_op));
 		f->_localvarinfos[i] = lvi;
 	}
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 	for(i = 0; i < nlineinfos; i++) {
-		_CHECK_IO(ReadAbiInteger(v,read,up,f->_lineinfos[i]._line,abi));
-		_CHECK_IO(ReadAbiInteger(v,read,up,f->_lineinfos[i]._op,abi));
+		_CHECK_IO(ReadInt32(v,read,up,f->_lineinfos[i]._line));
+		_CHECK_IO(ReadInt32(v,read,up,f->_lineinfos[i]._op));
 	}
 
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 	for(i = 0; i < ndefaultparams; i++) {
-		_CHECK_IO(ReadAbiInteger(v,read,up,f->_defaultparams[i],abi));
+		_CHECK_IO(ReadInt32(v,read,up,f->_defaultparams[i]));
 	}
 
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
@@ -576,12 +530,12 @@ bool SQFunctionProto::Load(SQVM *v,SQUserPointer up,SQREADFUNC read,SQObjectPtr 
 
 	_CHECK_IO(CheckTag(v,read,up,SQ_CLOSURESTREAM_PART));
 	for(i = 0; i < nfunctions; i++){
-		_CHECK_IO(_funcproto(o)->Load(v, up, read, o, abi));
+		_CHECK_IO(SQFunctionProto::Load(v, up, read, o));
 		f->_functions[i] = o;
 	}
-	_CHECK_IO(ReadAbiInteger(v,read,up,f->_stacksize,abi));
-	_CHECK_IO(ReadAbiBool(v,read,up,f->_bgenerator));
-	_CHECK_IO(ReadAbiBool(v,read,up,f->_varparams));
+	_CHECK_IO(ReadInt32(v,read,up,f->_stacksize));
+	_CHECK_IO(ReadBool(v,read,up,f->_bgenerator));
+	_CHECK_IO(ReadBool(v,read,up,f->_varparams));
 	
 	ret = f;
 	return true;

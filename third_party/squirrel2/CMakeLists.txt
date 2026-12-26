@@ -56,8 +56,9 @@ endif()
 set_target_properties(squirrel2 PROPERTIES
 	POSITION_INDEPENDENT_CODE ON
 	OUTPUT_NAME squirrel2
-	VERSION ${PROJECT_VERSION}
-	SOVERSION ${PROJECT_VERSION_MAJOR}
+	# Shared-library ABI version, independent of the Squirrel language version.
+	VERSION 3.0.0
+	SOVERSION 3
 )
 
 if(SQUIRREL2_BUILD_SHARED AND WIN32)

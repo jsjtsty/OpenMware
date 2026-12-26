@@ -3,6 +3,7 @@
 #define _SQOBJECT_H_
 
 #include "squtils.h"
+#include <cmath>
 
 #define SQ_CLOSURESTREAM_HEAD (('S'<<24)|('Q'<<16)|('I'<<8)|('R'))
 #define SQ_CLOSURESTREAM_PART (('P'<<24)|('A'<<16)|('R'<<8)|('T'))
@@ -123,7 +124,14 @@ struct SQObjectPtr;
 #define _userdataval(obj) (obj)._unVal.pUserData->_val
 
 #define tofloat(num) ((type(num)==OT_INTEGER)?(SQFloat)_integer(num):_float(num))
-#define tointeger(num) ((type(num)==OT_FLOAT)?(SQInteger)_float(num):_integer(num))
+inline SQInteger SQFloatToInteger(SQFloat value)
+{
+	// Truncate, then wrap finite values without an out-of-range signed cast.
+	if(value >= -2147483648.0 && value < 2147483648.0) return SQInteger(value);
+	if(!std::isfinite(value)) return INT32_MIN;
+	return SQInteger(int64_t(std::fmod(value, 4294967296.0)));
+}
+#define tointeger(num) ((type(num)==OT_FLOAT)?SQFloatToInteger(_float(num)):_integer(num))
 /////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////
 struct SQObjectPtr : public SQObject
@@ -285,6 +293,7 @@ struct SQObjectPtr : public SQObject
 	inline SQObjectPtr& operator=(SQInteger i)
 	{ 
 		__Release(_type,_unVal);
+		SQ_OBJECT_RAWINIT()
 		_unVal.nInteger = i;
 		_type = OT_INTEGER;
 		return *this;
@@ -292,6 +301,7 @@ struct SQObjectPtr : public SQObject
 	inline SQObjectPtr& operator=(SQFloat f)
 	{ 
 		__Release(_type,_unVal);
+		SQ_OBJECT_RAWINIT()
 		_unVal.fFloat = f;
 		_type = OT_FLOAT;
 		return *this;

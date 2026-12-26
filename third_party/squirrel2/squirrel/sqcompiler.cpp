@@ -646,7 +646,7 @@ public:
 						}
 						_exst._deref = _fs->PushTarget();
 						SQObjectType ctype = type(constval);
-						if(ctype == OT_INTEGER && (_integer(constval) & (~0x7FFFFFFF)) == 0) {
+						if(ctype == OT_INTEGER) {
 							_fs->AddInstruction(_OP_LOADINT, _exst._deref,_integer(constval));
 						}
 						else if(ctype == OT_FLOAT && sizeof(SQFloat) == sizeof(SQInt32)) {
@@ -686,12 +686,7 @@ public:
 			Lex();
 			break;
 		case TK_INTEGER: {
-			if((_lex._nvalue & (~0x7FFFFFFF)) == 0) { //does it fit in 32 bits?
-				_fs->AddInstruction(_OP_LOADINT, _fs->PushTarget(),_lex._nvalue);
-			}
-			else {
-				_fs->AddInstruction(_OP_LOAD, _fs->PushTarget(), _fs->GetNumericConstant(_lex._nvalue));
-			}
+			_fs->AddInstruction(_OP_LOADINT, _fs->PushTarget(),_lex._nvalue);
 			Lex();
 						 }
 			break;
@@ -1088,7 +1083,7 @@ public:
 	}
 	SQObject ExpectScalar()
 	{
-		SQObject val;
+		SQObject val{};
 		switch(_token) {
 			case TK_INTEGER:
 				val._type = OT_INTEGER;
@@ -1107,7 +1102,7 @@ public:
 				{
 				case TK_INTEGER:
 					val._type = OT_INTEGER;
-					val._unVal.nInteger = -_lex._nvalue;
+					val._unVal.nInteger = SQInteger(0u - uint32_t(_lex._nvalue));
 				break;
 				case TK_FLOAT:
 					val._type = OT_FLOAT;
@@ -1134,7 +1129,7 @@ public:
 		SQInteger nval = 0;
 		while(_token != _SC('}')) {
 			SQObject key = Expect(TK_IDENTIFIER);
-			SQObject val;
+			SQObject val{};
 			if(_token == _SC('=')) {
 				Lex();
 				val = ExpectScalar();

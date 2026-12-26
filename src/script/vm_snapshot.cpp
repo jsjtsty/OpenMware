@@ -33,7 +33,7 @@ namespace omw {
 namespace {
 
 constexpr uint32_t kMagic = 0x53574D4F; // "OMWS"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 constexpr uint32_t kNoObject = 0xFFFFFFFFu;
 
 enum Tag : uint8_t { T_NULL, T_INT, T_FLOAT, T_BOOL, T_STR, T_REF, T_IGNORED, T_WEAK, T_ROOT, T_CLASS };
@@ -130,7 +130,7 @@ struct Out {
 	template <class T> void pod(T v) { raw(&v, sizeof v); }
 	void u8(uint8_t v) { pod(v); }
 	void u32(uint32_t v) { pod(v); }
-	void i64(int64_t v) { pod(v); }
+	void i32(int32_t v) { pod(v); }
 	void str(const char* s, size_t n) { u32(static_cast<uint32_t>(n)); raw(s, n); }
 	void str(const std::string& s) { str(s.data(), s.size()); }
 };
@@ -141,7 +141,7 @@ struct In {
 	template <class T> T pod() { T v{}; raw(&v, sizeof v); return v; }
 	uint8_t u8() { return pod<uint8_t>(); }
 	uint32_t u32() { return pod<uint32_t>(); }
-	int64_t i64() { return pod<int64_t>(); }
+	int32_t i32() { return pod<int32_t>(); }
 	std::string str() {
 		const uint32_t n = u32();
 		std::string s;
@@ -344,7 +344,7 @@ struct Writer {
 	void put(const SQObjectPtr& o) {
 		switch (type(o)) {
 		case OT_NULL: out.u8(T_NULL); return;
-		case OT_INTEGER: out.u8(T_INT); out.i64(_integer(o)); return;
+		case OT_INTEGER: out.u8(T_INT); out.i32(_integer(o)); return;
 		case OT_FLOAT: out.u8(T_FLOAT); out.pod<double>(_float(o)); return;
 		case OT_BOOL: out.u8(T_BOOL); out.u8(_integer(o) ? 1 : 0); return;
 		case OT_STRING: out.u8(T_STR); out.str(_stringval(o), static_cast<size_t>(_string(o)->_len)); return;
@@ -376,14 +376,14 @@ struct Writer {
 		}
 	}
 
-	int64_t ip_offset(const SQObjectPtr& closure, const SQInstruction* ip) {
+	int32_t ip_offset(const SQObjectPtr& closure, const SQInstruction* ip) {
 		if (type(closure) != OT_CLOSURE || !ip) return -1;
 		SQFunctionProto* f = _funcproto(_closure(closure)->_function);
-		return static_cast<int64_t>(ip - &f->_instructions[0]);
+		return static_cast<int32_t>(ip - &f->_instructions[0]);
 	}
 	void put_ci(const SQVM::CallInfo& ci) {
 		put(ci._closure);
-		out.i64(ip_offset(ci._closure, ci._ip));
+		out.i32(ip_offset(ci._closure, ci._ip));
 		out.pod<int32_t>(ci._etraps);
 		out.pod<int32_t>(ci._prevstkbase);
 		out.pod<int32_t>(ci._prevtop);
@@ -415,16 +415,16 @@ struct Writer {
 				proto_id[f] = pid;
 				out.u8(1);
 				out.u32(pid);
-				if (!f->Save(vm, &out, proto_write, SQ_ABI_32)) out.ok = false;
+				if (!f->Save(vm, &out, proto_write)) out.ok = false;
 			}
 			break;
 		}
 		case K_NATIVE: {
 			SQNativeClosure* c = _nativeclosure(inf.obj);
 			out.str(reg.fn_name[c->_function]);
-			out.i64(c->_nparamscheck);
+			out.i32(c->_nparamscheck);
 			out.u32(static_cast<uint32_t>(c->_typecheck.size()));
-			for (size_t i = 0; i < c->_typecheck.size(); i++) out.i64(c->_typecheck[i]);
+			for (size_t i = 0; i < c->_typecheck.size(); i++) out.i32(c->_typecheck[i]);
 			if (type(c->_name) == OT_STRING) { out.u8(1); out.str(_stringval(c->_name), static_cast<size_t>(_string(c->_name)->_len)); } else out.u8(0);
 			break;
 		}
@@ -527,12 +527,12 @@ struct Writer {
 			SQVM* t = _thread(o);
 			out.u8(t->_suspended ? 1 : 0);
 			out.u8(t->_suspended_root ? 1 : 0);
-			out.i64(t->_suspended_target);
-			out.i64(t->_suspended_traps);
+			out.i32(t->_suspended_target);
+			out.i32(t->_suspended_traps);
 			out.pod<uint16_t>(t->_suspend_varargs.size);
 			out.pod<uint16_t>(t->_suspend_varargs.base);
-			out.i64(t->_top);
-			out.i64(t->_stackbase);
+			out.i32(t->_top);
+			out.i32(t->_stackbase);
 			SQInteger n;
 			thread_extent(t, n);
 			out.u32(static_cast<uint32_t>(n));
@@ -553,10 +553,10 @@ struct Writer {
 		}
 	}
 	void put_trap(const SQExceptionTrap& tr, const SQObjectPtr& closure) {
-		out.i64(tr._stackbase);
-		out.i64(tr._stacksize);
-		out.i64(ip_offset(closure, tr._ip));
-		out.i64(tr._extarget);
+		out.i32(tr._stackbase);
+		out.i32(tr._stacksize);
+		out.i32(ip_offset(closure, tr._ip));
+		out.i32(tr._extarget);
 	}
 
 	// --- whole snapshot -------------------------------------------------------------------------------------------
@@ -699,7 +699,7 @@ struct Reader {
 		const uint8_t tag = in.u8();
 		switch (tag) {
 		case T_NULL: case T_IGNORED: return SQObjectPtr();
-		case T_INT: return SQObjectPtr(static_cast<SQInteger>(in.i64()));
+		case T_INT: return SQObjectPtr(static_cast<SQInteger>(in.i32()));
 		case T_FLOAT: return SQObjectPtr(static_cast<SQFloat>(in.pod<double>()));
 		case T_BOOL: return SQObjectPtr(in.u8() != 0);
 		case T_STR: return make_string(vm, in.str());
@@ -759,7 +759,7 @@ struct Reader {
 			const uint32_t pid = in.u32();
 			if (fresh) {
 				SQObjectPtr proto;
-				if (!SQFunctionProto::Load(vm, &in, proto_read, proto, SQ_ABI_32)) { in.ok = false; return SQObjectPtr(); }
+				if (!SQFunctionProto::Load(vm, &in, proto_read, proto)) { in.ok = false; return SQObjectPtr(); }
 				if (pid >= protos.size()) protos.resize(pid + 1);
 				protos[pid] = proto;
 			}
@@ -768,10 +768,10 @@ struct Reader {
 		}
 		case K_NATIVE: {
 			const std::string name = in.str();
-			const SQInteger check = in.i64();
+			const SQInteger check = in.i32();
 			const uint32_t ntc = in.u32();
 			std::vector<SQInteger> tc;
-			for (uint32_t i = 0; i < ntc && in.ok; i++) tc.push_back(in.i64());
+			for (uint32_t i = 0; i < ntc && in.ok; i++) tc.push_back(in.i32());
 			std::string nm;
 			const bool has_name = in.u8() != 0;
 			if (has_name) nm = in.str();
@@ -824,7 +824,7 @@ struct Reader {
 
 	void get_ci(SQVM::CallInfo& ci, bool want_generator_ref) {
 		SQObjectPtr clo = get();
-		const int64_t ip = in.i64();
+		const int32_t ip = in.i32();
 		ci._closure = clo;
 		ci._etraps = in.pod<int32_t>();
 		ci._prevstkbase = in.pod<int32_t>();
@@ -848,10 +848,10 @@ struct Reader {
 	}
 	SQExceptionTrap get_trap(const SQObjectPtr& closure) {
 		SQExceptionTrap t;
-		t._stackbase = in.i64();
-		t._stacksize = in.i64();
-		const int64_t ip = in.i64();
-		t._extarget = in.i64();
+		t._stackbase = in.i32();
+		t._stacksize = in.i32();
+		const int32_t ip = in.i32();
+		t._extarget = in.i32();
 		t._ip = (type(closure) == OT_CLOSURE && ip >= 0) ? &_funcproto(_closure(closure)->_function)->_instructions[0] + ip : nullptr;
 		return t;
 	}
@@ -928,12 +928,12 @@ struct Reader {
 			SQVM* t = _thread(o);
 			t->_suspended = in.u8() ? SQTrue : SQFalse;
 			t->_suspended_root = in.u8() ? SQTrue : SQFalse;
-			t->_suspended_target = in.i64();
-			t->_suspended_traps = in.i64();
+			t->_suspended_target = in.i32();
+			t->_suspended_traps = in.i32();
 			t->_suspend_varargs.size = in.pod<uint16_t>();
 			t->_suspend_varargs.base = in.pod<uint16_t>();
-			t->_top = in.i64();
-			t->_stackbase = in.i64();
+			t->_top = in.i32();
+			t->_stackbase = in.i32();
 			const uint32_t ns = in.u32();
 			t->_stack.resize(std::max<size_t>(ns + 16, 64));
 			for (uint32_t i = 0; i < ns && in.ok; i++) t->_stack._vals[i] = get();
@@ -978,7 +978,7 @@ struct Reader {
 	void skip_value() {
 		const uint8_t tag = in.u8();
 		switch (tag) {
-		case T_INT: in.i64(); break;
+		case T_INT: in.i32(); break;
 		case T_FLOAT: in.pod<double>(); break;
 		case T_BOOL: in.u8(); break;
 		case T_STR: case T_CLASS: in.str(); break;

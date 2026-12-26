@@ -81,12 +81,12 @@ public:
 struct SQInstance : public SQDelegable 
 {
 	void Init(SQSharedState *ss);
-	SQInstance(SQSharedState *ss, SQClass *c, SQInteger memsize);
-	SQInstance(SQSharedState *ss, SQInstance *c, SQInteger memsize);
+	SQInstance(SQSharedState *ss, SQClass *c, size_t memsize);
+	SQInstance(SQSharedState *ss, SQInstance *c, size_t memsize);
 public:
 	static SQInstance* Create(SQSharedState *ss,SQClass *theclass) {
 		
-		SQInteger size = calcinstancesize(theclass);
+		size_t size = calcinstancesize(theclass);
 		SQInstance *newinst = (SQInstance *)SQ_MALLOC(size);
 		new (newinst) SQInstance(ss, theclass,size);
 		if(theclass->_udsize) {
@@ -96,7 +96,7 @@ public:
 	}
 	SQInstance *Clone(SQSharedState *ss)
 	{
-		SQInteger size = calcinstancesize(_class);
+		size_t size = calcinstancesize(_class);
 		SQInstance *newinst = (SQInstance *)SQ_MALLOC(size);
 		new (newinst) SQInstance(ss, this,size);
 		if(_class->_udsize) {
@@ -131,7 +131,7 @@ public:
 		if (_hook) { _hook(_userpointer,0);}
 		_uiRef--;
 		if(_uiRef > 0) return;
-		SQInteger size = _memsize;
+		size_t size = _memsize;
 		this->~SQInstance();
 		SQ_FREE(this, size);
 	}
@@ -145,7 +145,7 @@ public:
 	SQClass *_class;
 	SQUserPointer _userpointer;
 	SQRELEASEHOOK _hook;
-	SQInteger _memsize;
+	size_t _memsize;
 	SQObjectPtr _values[1];
 };
 

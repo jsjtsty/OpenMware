@@ -1,7 +1,9 @@
 # Script runtime notes
 
 ## Bytecode format (verified by executing the game's scripts)
-- `.nut` = 16-byte header (`SCRP`...) + Squirrel 2.2.4 closure stream, 32-bit ABI (`sq_open_ex(..., SQ_ABI_32)`).
+- `.nut` = 16-byte header (`SCRP`...) + Squirrel 2.2.4 closure stream, 32-bit ABI. Use `sq_open()` and `sq_readclosure()` after skipping the header.
+- Script integers and floats occupy four bytes on every target. Integer arithmetic wraps modulo 2³² and shift counts use the low five bits. Pointers, raw object comparisons and pointer hashes retain the host width.
+- The standalone `test_squirrel` target exercises compilation, closure serialization, child threads and integer boundary cases. See [Save format](save-format.md) for the separate snapshot format.
 - **Instruction records are the raw 32-bit struct: `int32 arg1, u8 op, u8 arg0, u8 arg2, u8 arg3`.** The original libtotono fork
   read `op, arg0, arg1, arg2, arg3` (wrong order): loading succeeded but execution crashed. `third_party/squirrel2/squirrel/sqobject.cpp`
   now reads/writes the real order.

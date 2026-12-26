@@ -10,13 +10,13 @@
 #include "sqstring.h"
 
 
-#define hashptr(p)  ((SQHash)(((SQInteger)p) >> 3))
+#define hashptr(p)  ((SQHash)(((uintptr_t)p) >> 3))
 
 inline SQHash HashObj(const SQObjectPtr &key)
 {
 	switch(type(key)) {
 		case OT_STRING:		return _string(key)->_hash;
-		case OT_FLOAT:		return (SQHash)((SQInteger)_float(key));
+		case OT_FLOAT:		return (SQHash)tointeger(key);
 		case OT_BOOL: case OT_INTEGER:	return (SQHash)((SQInteger)_integer(key));
 		default:			return hashptr(key._unVal.pRefCounted);
 	}

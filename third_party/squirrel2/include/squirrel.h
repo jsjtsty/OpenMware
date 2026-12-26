@@ -47,24 +47,13 @@ extern "C" {
 #endif
 #endif
 
-typedef int64_t SQInteger;
+/* Game values have fixed widths. Hashes and raw object comparisons retain full pointers. */
+typedef int32_t SQInteger;
 typedef int32_t SQInt32;
-typedef uint64_t SQUnsignedInteger;
-typedef uintptr_t SQHash; /*should be the same size of a pointer*/
-
-typedef enum tagSQAbiMode {
-	SQ_ABI_32 = 32,
-	SQ_ABI_64 = 64
-} SQAbiMode;
-
-
-#ifdef SQUSEDOUBLE
-typedef double SQFloat;
-#else
+typedef uint32_t SQUnsignedInteger;
 typedef float SQFloat;
-#endif
-
-typedef SQUnsignedInteger SQRawObjectVal;
+typedef uintptr_t SQHash;
+typedef uintptr_t SQRawObjectVal;
 #define SQ_OBJECT_RAWINIT() { _unVal.raw = 0; }
 
 typedef void* SQUserPointer;
@@ -109,7 +98,7 @@ typedef wchar_t SQChar;
 #define scsprintf	swprintf
 #define scstrlen	wcslen
 #define scstrtod	wcstod
-#define scstrtol	wcstol
+#define scstrtoll wcstoll
 #define scatoi		_wtoi
 #define scstrtoul	wcstoul
 #define scvsprintf	vswprintf
@@ -129,7 +118,7 @@ typedef char SQChar;
 #define scsprintf	sprintf
 #define scstrlen	strlen
 #define scstrtod	strtod
-#define scstrtol	strtol
+#define scstrtoll strtoll
 #define scatoi		atoi
 #define scstrtoul	strtoul
 #define scvsprintf	vsprintf
@@ -268,10 +257,6 @@ typedef struct tagSQFunctionInfo {
 
 
 /*vm*/
-SQUIRREL_API HSQUIRRELVM sq_open_ex(SQInteger initialstacksize, SQAbiMode abi);
-SQUIRREL_API HSQUIRRELVM sq_newthread_ex(HSQUIRRELVM friendvm, SQInteger initialstacksize, SQAbiMode abi);
-SQUIRREL_API void sq_setabi(HSQUIRRELVM v, SQAbiMode abi);
-SQUIRREL_API SQAbiMode sq_getabi(HSQUIRRELVM v);
 SQUIRREL_API HSQUIRRELVM sq_open(SQInteger initialstacksize);
 SQUIRREL_API HSQUIRRELVM sq_newthread(HSQUIRRELVM friendvm, SQInteger initialstacksize);
 SQUIRREL_API void sq_seterrorhandler(HSQUIRRELVM v);
@@ -398,8 +383,6 @@ SQUIRREL_API SQRESULT sq_getobjtypetag(HSQOBJECT *o,SQUserPointer * typetag);
 SQUIRREL_API SQInteger sq_collectgarbage(HSQUIRRELVM v);
 
 /*serialization*/
-SQUIRREL_API SQRESULT sq_writeclosure_ex(HSQUIRRELVM vm,SQWRITEFUNC writef,SQUserPointer up,SQAbiMode abi);
-SQUIRREL_API SQRESULT sq_readclosure_ex(HSQUIRRELVM vm,SQREADFUNC readf,SQUserPointer up,SQAbiMode abi);
 SQUIRREL_API SQRESULT sq_writeclosure(HSQUIRRELVM vm,SQWRITEFUNC writef,SQUserPointer up);
 SQUIRREL_API SQRESULT sq_readclosure(HSQUIRRELVM vm,SQREADFUNC readf,SQUserPointer up);
 

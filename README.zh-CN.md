@@ -29,13 +29,18 @@ Windows（Direct3D 12）和 macOS（Metal）为日常真机测试平台；Linux�
 
 ## 主要特性
 
-* **档案与脚本**：支持 NPK2（zlib/DEFLATE）与 NPK3（AES-256 + zstd）档案读取；Squirrel 2.2.4 虚拟机同时兼容 32/64 位字节码，并重新实现了游戏原生 API（含旧版 N1/NPS 脚本接口）。
+* **档案与脚本**：支持 NPK2（zlib/DEFLATE）与 NPK3（AES-256 + zstd）档案读取；Squirrel 2.2.4 虚拟机使用 32 位整数和字节码，指针宽度跟随宿主平台，并重新实现了游戏原生 API（含旧版 N1/NPS 脚本接口）。
 * **渲染系统**：基于 SDL3 GPU（Direct3D 12、Metal、Vulkan），HLSL 着色器预编译为 DXIL、MSL 和 SPIR-V；支持遮罩、枢轴/层级变换、贝塞尔路径、混合模式、模糊/调色/扭曲特效以及 macOS Retina 渲染。
 * **文字与多媒体**：基于 FreeType 的字体度量与轮廓光栅化（游戏未自带字体时可回退系统 CJK 字体）、富文本标记，以及使用 FFmpeg 进行音视频（WMV3/VC-1）解码、图片解码与 PNG 编码。
 * **游玩与诊断**：虚拟机快照存读档、快速存档、快进与自动模式、剧情触发退出后重启续玩、按字节预算管理的纹理与音频缓存、按游戏独立保存的运行日志，以及启动信息横幅：
   ```text
   OpenMware 0.3.2 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.15.0 | zstd 1.6.0 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
   ```
+
+### 迁移旧存档
+
+虚拟机现使用 OMWS v2 快照，不能直接读取 v1。请先备份存档，解压后对每个含 v1 快照的文件运行
+`python3 scripts/convert_save.py old.dat new.dat`。确认新档可用后再替换旧档。详见[存档格式与转换限制](docs/save-format.md)。
 
 ## 构建
 
@@ -69,7 +74,7 @@ openmware-player "/path/to/game" --keys keys.local.txt --data-dir ./data
 | `include/mware/` | 供各启动器调用的 `libmware` C 接口 |
 | `launcher/` | 各平台原生启动器：Qt（Windows、Linux）、SwiftUI（macOS、iOS）、Jetpack Compose（Android） |
 | `shaders/` | HLSL 源码及预编译产物 `prebuilt/{spv,dxil,msl}` |
-| `third_party/squirrel2` | 支持运行时选择 32/64 位字节码 ABI 的 Squirrel 2.2.4 分支 |
+| `third_party/squirrel2` | 使用 32 位脚本数值和宿主原生指针的 Squirrel 2.2.4 分支 |
 | `cmake/` | 依赖配置（`SDL3`、`zstd`、`zlib`、`FreeType`、`FFmpeg`）与着色器构建规则 |
 | `tools/`、`scripts/` | 解包工具（`npktool`）、脚本反汇编（`nutdis`）、打包及逆向辅助脚本 |
 | `docs/` | 构建、格式、渲染、脚本与问题排查笔记 |

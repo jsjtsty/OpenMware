@@ -24,7 +24,6 @@ SQSharedState::SQSharedState()
 	_printfunc = NULL;
 	_debuginfo = false;
 	_notifyallexceptions = false;
-	_abi_mode = SQDefaultAbiMode();
 }
 
 #define newsysstring(s) {	\

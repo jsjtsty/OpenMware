@@ -23,19 +23,9 @@ samples
 
 HOW TO COMPILE
 ---------------------------------------------------------
-GCC USERS
-.........................................................
-There is a very simple makefile that compiles all libraries and exes
-from the root of the project run 'make'
+Use CMake 3.20 or later and a C++20 compiler on all host architectures.
 
-for 32 bits systems
+ cmake -S . -B build
+ cmake --build build
 
- $ make
- 
-for 64 bits systems
-
- $ make sq64
-
-VISUAL C++ USERS
-.........................................................
-Open squirrel.dsw from the root project directory and build(dho!)
+See README for shared library and embedding instructions.

@@ -29,13 +29,18 @@ Windows (Direct3D 12) and macOS (Metal) are regularly tested on real hardware. L
 
 ## Features
 
-* **Archives & scripting**: NPK2 (zlib/DEFLATE) and NPK3 (AES-256 + zstd) readers; Squirrel 2.2.4 VM supporting both 32-bit and 64-bit bytecode with reimplemented game natives (including legacy N1/NPS script APIs).
+* **Archives & scripting**: NPK2 (zlib/DEFLATE) and NPK3 (AES-256 + zstd) readers; Squirrel 2.2.4 VM with 32-bit integers and bytecode, native-width pointers, and reimplemented game natives (including legacy N1/NPS script APIs).
 * **Rendering**: SDL3 GPU renderer (Direct3D 12, Metal, Vulkan) with HLSL shaders pre-compiled to DXIL, MSL, and SPIR-V; masks, pivot/transform hierarchies, bezier paths, blend modes, and blur/colour/warp effects; Retina rendering on macOS.
 * **Text & media**: FreeType font metrics and outline rasterization (with host CJK fallback when a game ships no font), rich text markup, and FFmpeg for audio/video (WMV3/VC-1), image decoding, and PNG output.
 * **Gameplay & diagnostics**: VM-snapshot save/load, quick save, skip/auto mode, story-triggered exit/resume, byte-budgeted texture and audio caches, per-game run logs, and a startup diagnostic banner:
   ```text
   OpenMware 0.3.2 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.15.0 | zstd 1.6.0 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
   ```
+
+### Migrating existing saves
+
+The VM now writes OMWS v2 snapshots. Keep a backup and convert each unzipped v1 snapshot file with
+`python3 scripts/convert_save.py old.dat new.dat` before loading it. See [Save format](docs/save-format.md) for limits and verification.
 
 ## Building
 
@@ -69,7 +74,7 @@ See [docs/running.md](docs/running.md), [docs/launchers.md](docs/launchers.md), 
 | `include/mware/` | `libmware` C API used by the launchers |
 | `launcher/` | Native launchers: Qt (Windows, Linux), SwiftUI (macOS, iOS), Jetpack Compose (Android) |
 | `shaders/` | HLSL sources and pre-compiled `prebuilt/{spv,dxil,msl}` |
-| `third_party/squirrel2` | Squirrel 2.2.4 fork with selectable 32/64-bit bytecode ABI |
+| `third_party/squirrel2` | Squirrel 2.2.4 fork with 32-bit game values and native-width pointers |
 | `cmake/` | Dependency definitions (`SDL3`, `zstd`, `zlib`, `FreeType`, `FFmpeg`) and shader build rules |
 | `tools/`, `scripts/` | Archive extractor (`npktool`), script disassembler (`nutdis`), packaging, and RE helpers |
 | `docs/` | Build, format, rendering, script, and debugging notes |

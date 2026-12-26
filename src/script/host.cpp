@@ -237,7 +237,7 @@ SQInteger runtime_error_cb(HSQUIRRELVM v) {
 ScriptHost* ScriptHost::current() { return g_host; }
 
 ScriptHost::ScriptHost(NpkArchive& scripts) : scripts_(scripts) {
-	vm_ = sq_open_ex(1024, SQ_ABI_32); // the game's bytecode uses the 32-bit ABI
+	vm_ = sq_open(1024); // the game's bytecode uses the 32-bit ABI
 	g_host = this;
 	sq_setforeignptr(vm_, this);
 	sq_newtable(vm_);
@@ -288,7 +288,7 @@ bool ScriptHost::load(const std::string& path, std::string* error) {
 		return false;
 	}
 	Reader r{data.data(), data.size(), 16};
-	if (SQ_FAILED(sq_readclosure_ex(vm_, read_cb, &r, SQ_ABI_32))) {
+	if (SQ_FAILED(sq_readclosure(vm_, read_cb, &r))) {
 		if (error) *error = "bad bytecode: " + path;
 		return false;
 	}

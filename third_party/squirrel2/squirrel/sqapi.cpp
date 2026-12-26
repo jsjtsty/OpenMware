@@ -43,14 +43,12 @@ SQInteger sq_aux_invalidtype(HSQUIRRELVM v,SQObjectType type)
 	return sq_throwerror(v, message.c_str());
 }
 
-HSQUIRRELVM sq_open_ex(SQInteger initialstacksize, SQAbiMode abi)
+HSQUIRRELVM sq_open(SQInteger initialstacksize)
 {
 	SQSharedState *ss;
 	SQVM *v;
-	abi = (abi == SQ_ABI_32) ? SQ_ABI_32 : SQ_ABI_64;
 	sq_new(ss, SQSharedState);
 	ss->Init();
-	ss->SetAbiMode(abi);
 	v = (SQVM *)SQ_MALLOC(sizeof(SQVM));
 	new (v) SQVM(ss);
 	ss->_root_vm = v;
@@ -63,19 +61,12 @@ HSQUIRRELVM sq_open_ex(SQInteger initialstacksize, SQAbiMode abi)
 	return v;
 }
 
-HSQUIRRELVM sq_open(SQInteger initialstacksize)
-{
-	return sq_open_ex(initialstacksize, SQDefaultAbiMode());
-}
-
-HSQUIRRELVM sq_newthread_ex(HSQUIRRELVM friendvm, SQInteger initialstacksize, SQAbiMode abi)
+HSQUIRRELVM sq_newthread(HSQUIRRELVM friendvm, SQInteger initialstacksize)
 {
 	SQSharedState *ss;
 	SQVM *v;
-	abi = (abi == SQ_ABI_32) ? SQ_ABI_32 : SQ_ABI_64;
 	ss=_ss(friendvm);
 	
-	ss->SetAbiMode(abi);
 	v= (SQVM *)SQ_MALLOC(sizeof(SQVM));
 	new (v) SQVM(ss);
 	
@@ -86,22 +77,6 @@ HSQUIRRELVM sq_newthread_ex(HSQUIRRELVM friendvm, SQInteger initialstacksize, SQ
 		sq_delete(v, SQVM);
 		return NULL;
 	}
-}
-
-HSQUIRRELVM sq_newthread(HSQUIRRELVM friendvm, SQInteger initialstacksize)
-{
-	return sq_newthread_ex(friendvm, initialstacksize, _ss(friendvm)->GetAbiMode());
-}
-
-void sq_setabi(HSQUIRRELVM v, SQAbiMode abi)
-{
-	abi = (abi == SQ_ABI_32) ? SQ_ABI_32 : SQ_ABI_64;
-	_ss(v)->SetAbiMode(abi);
-}
-
-SQAbiMode sq_getabi(HSQUIRRELVM v)
-{
-	return _ss(v)->GetAbiMode();
 }
 
 SQInteger sq_getvmstate(HSQUIRRELVM v)
@@ -226,7 +201,7 @@ void sq_pushstring(HSQUIRRELVM v,const SQChar *s,SQInteger len)
 
 void sq_pushinteger(HSQUIRRELVM v,SQInteger n)
 {
-	v->Push(SQAbiNormalizeInteger(n, _ss(v)->GetAbiMode()));
+	v->Push(n);
 }
 
 void sq_pushbool(HSQUIRRELVM v,SQBool b)
@@ -246,7 +221,7 @@ void sq_pushuserpointer(HSQUIRRELVM v,SQUserPointer p)
 
 SQUserPointer sq_newuserdata(HSQUIRRELVM v,SQUnsignedInteger size)
 {
-	SQUserData *ud = SQUserData::Create(_ss(v), SQAbiNormalizeUnsigned(size, _ss(v)->GetAbiMode()));
+	SQUserData *ud = SQUserData::Create(_ss(v), size);
 	v->Push(ud);
 	return ud->_val;
 }
@@ -258,7 +233,7 @@ void sq_newtable(HSQUIRRELVM v)
 
 void sq_newarray(HSQUIRRELVM v,SQInteger size)
 {
-	v->Push(SQArray::Create(_ss(v), SQAbiNormalizeInteger(size, _ss(v)->GetAbiMode())));	
+	v->Push(SQArray::Create(_ss(v), size));
 }
 
 SQRESULT sq_newclass(HSQUIRRELVM v,SQBool hasbase)
@@ -377,8 +352,8 @@ SQRESULT sq_getclosureinfo(HSQUIRRELVM v,SQInteger idx,SQUnsignedInteger *nparam
 	if(sq_isclosure(o)) {
 		SQClosure *c = _closure(o);
 		SQFunctionProto *proto = _funcproto(c->_function);
-		*nparams = SQAbiNormalizeUnsigned((SQUnsignedInteger)proto->_nparameters, _ss(v)->GetAbiMode());
-        *nfreevars = SQAbiNormalizeUnsigned((SQUnsignedInteger)c->_outervalues.size(), _ss(v)->GetAbiMode());
+		*nparams = (SQUnsignedInteger)proto->_nparameters;
+        *nfreevars = (SQUnsignedInteger)c->_outervalues.size();
 		return SQ_OK;
 	}
 	return sq_throwerror(v,_SC("the object is not a closure"));
@@ -593,10 +568,10 @@ SQInteger sq_getsize(HSQUIRRELVM v, SQInteger idx)
 	SQObjectPtr &o = stack_get(v, idx);
 	SQObjectType type = type(o);
 	switch(type) {
-	case OT_STRING:		return SQAbiNormalizeInteger(_string(o)->_len, _ss(v)->GetAbiMode());
-	case OT_TABLE:		return SQAbiNormalizeInteger(_table(o)->CountUsed(), _ss(v)->GetAbiMode());
-	case OT_ARRAY:		return SQAbiNormalizeInteger(_array(o)->Size(), _ss(v)->GetAbiMode());
-	case OT_USERDATA:	return SQAbiNormalizeInteger(_userdata(o)->_size, _ss(v)->GetAbiMode());
+	case OT_STRING:		return _string(o)->_len;
+	case OT_TABLE:		return _table(o)->CountUsed();
+	case OT_ARRAY:		return _array(o)->Size();
+	case OT_USERDATA:	return _userdata(o)->_size;
 	default:
 		return sq_aux_invalidtype(v, type);
 	}
@@ -662,7 +637,7 @@ SQRESULT sq_setclassudsize(HSQUIRRELVM v, SQInteger idx, SQInteger udsize)
 	SQObjectPtr &o = stack_get(v,idx);
 	if(type(o) != OT_CLASS) return sq_throwerror(v,_SC("the object is not a class"));
 	if(_class(o)->_locked) return sq_throwerror(v,_SC("the class is locked"));
-	_class(o)->_udsize = SQAbiNormalizeInteger(udsize, _ss(v)->GetAbiMode());
+	_class(o)->_udsize = udsize;
 	return SQ_OK;
 }
 
@@ -686,7 +661,7 @@ SQRESULT sq_getinstanceup(HSQUIRRELVM v, SQInteger idx, SQUserPointer *p,SQUserP
 
 SQInteger sq_gettop(HSQUIRRELVM v)
 {
-	return SQAbiNormalizeInteger((v->_top) - v->_stackbase, _ss(v)->GetAbiMode());
+	return (v->_top) - v->_stackbase;
 }
 
 void sq_settop(HSQUIRRELVM v, SQInteger newtop)
@@ -1039,27 +1014,17 @@ void sq_setcompilererrorhandler(HSQUIRRELVM v,SQCOMPILERERROR f)
 
 SQRESULT sq_writeclosure(HSQUIRRELVM v,SQWRITEFUNC w,SQUserPointer up)
 {
-	return sq_writeclosure_ex(v, w, up, _ss(v)->GetAbiMode());
-}
-
-SQRESULT sq_writeclosure_ex(HSQUIRRELVM v,SQWRITEFUNC w,SQUserPointer up,SQAbiMode abi)
-{
 	SQObjectPtr *o = NULL;
 	_GETSAFE_OBJ(v, -1, OT_CLOSURE,o);
 	unsigned short tag = SQ_BYTECODE_STREAM_TAG;
 	if(w(up,&tag,2) != 2)
 		return sq_throwerror(v,_SC("io error"));
-	if(!_closure(*o)->Save(v,up,w,abi))
+	if(!_closure(*o)->Save(v,up,w))
 		return SQ_ERROR;
 	return SQ_OK;
 }
 
 SQRESULT sq_readclosure(HSQUIRRELVM v,SQREADFUNC r,SQUserPointer up)
-{
-	return sq_readclosure_ex(v, r, up, _ss(v)->GetAbiMode());
-}
-
-SQRESULT sq_readclosure_ex(HSQUIRRELVM v,SQREADFUNC r,SQUserPointer up,SQAbiMode abi)
 {
 	SQObjectPtr closure;
 	
@@ -1068,7 +1033,7 @@ SQRESULT sq_readclosure_ex(HSQUIRRELVM v,SQREADFUNC r,SQUserPointer up,SQAbiMode
 		return sq_throwerror(v,_SC("io error"));
 	if(tag != SQ_BYTECODE_STREAM_TAG)
 		return sq_throwerror(v,_SC("invalid stream"));
-	if(!SQClosure::Load(v,up,r,closure,abi))
+	if(!SQClosure::Load(v,up,r,closure))
 		return SQ_ERROR;
 	v->Push(closure);
 	return SQ_OK;
