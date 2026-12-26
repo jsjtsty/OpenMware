@@ -78,7 +78,7 @@ public:
 	std::map<std::string, int> missing;
 
 	// Stub bookkeeping: how often each not-yet-implemented native was called.
-	std::map<std::string, int> stub_calls;
+	std::map<std::string, int, std::less<>> stub_calls;
 	std::vector<std::string> log;
 
 private:

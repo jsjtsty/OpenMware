@@ -41,6 +41,12 @@ static bool check(HSQUIRRELVM vm, const char* code, SQInteger expected) {
 int main() {
 	const struct { const char* code; SQInteger expected; } cases[] = {
 		{"return _intsize_", 4},
+		{"local a = [1, 2]; local b = clone a; for(local i=0;i<32;i++) b.insert(1,i); return a.len()+b[1]+b[33]", 35},
+		{"local a = []; a.append(42); a.extend(a); return a[1]", 42},
+		{"local a = [{x=42}]; local b=clone a; a.clear(); return b[0].x", 42},
+		{"class Fallback { function read() { return _intsize_; } }\nreturn Fallback().read()", 4},
+		{"class Hooks { x = 1; function _get(k) {return x;} function _set(k,v) {x=v;} }\n"
+		 "class Child extends Hooks {}\nlocal a=Child(); a.missing=42; return a.missing", 42},
 		{"return 2147483647 + 1", INT32_MIN},
 		{"return 0x80000000 - 1", INT32_MAX},
 		{"return 65536 * 65536", 0},

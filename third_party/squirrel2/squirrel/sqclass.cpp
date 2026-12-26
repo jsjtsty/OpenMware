@@ -13,7 +13,7 @@ SQClass::SQClass(SQSharedState *ss,SQClass *base)
 	_typetag = 0;
 	_hook = NULL;
 	_udsize = 0;
-	_metamethods.resize(MT_LAST); //size it to max size
+	if(!_base) _metamethods.resize(MT_LAST);
 	if(_base) {
 		_defaultvalues.copy(base->_defaultvalues);
 		_methods.copy(base->_methods);

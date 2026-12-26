@@ -1220,11 +1220,12 @@ bool SQVM::FallBackGet(const SQObjectPtr &self,const SQObjectPtr &key,SQObjectPt
 		break;
 	case OT_INSTANCE:
 		if(raw)return false;
-		Push(self);Push(key);
-		if(!CallMetaMethod(_delegable(self),MT_GET,2,dest)) {
-			return _instance_ddel->Get(key,dest);
+		// Ordinary instances look up globals here on every missing member.
+		if(type(_instance(self)->_class->_metamethods[MT_GET]) != OT_NULL) {
+			Push(self);Push(key);
+			if(CallMetaMethod(_delegable(self),MT_GET,2,dest)) return true;
 		}
-		return true;
+		return _instance_ddel->Get(key,dest);
 	case OT_INTEGER:case OT_FLOAT:case OT_BOOL: 
 		if(raw)return false;
 		return _number_ddel->Get(key,dest);
@@ -1267,6 +1268,7 @@ bool SQVM::Set(const SQObjectPtr &self,const SQObjectPtr &key,const SQObjectPtr 
 	case OT_INSTANCE:{
 		if(_instance(self)->Set(key,val))
 			return true;
+		if(type(_instance(self)->_class->_metamethods[MT_SET]) == OT_NULL) break;
 		SQObjectPtr t;
 		Push(self);Push(key);Push(val);
 		if(CallMetaMethod(_delegable(self),MT_SET,3,t)) return true;

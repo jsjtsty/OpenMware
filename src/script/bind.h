@@ -13,16 +13,12 @@ namespace omw::sqb {
 inline float arg_float(HSQUIRRELVM v, SQInteger idx, float def = 0.f) {
 	SQFloat f;
 	if (SQ_SUCCEEDED(sq_getfloat(v, idx, &f))) return static_cast<float>(f);
-	SQInteger n;
-	if (SQ_SUCCEEDED(sq_getinteger(v, idx, &n))) return static_cast<float>(n);
 	return def;
 }
 
 inline SQInteger arg_int(HSQUIRRELVM v, SQInteger idx, SQInteger def = 0) {
 	SQInteger n;
 	if (SQ_SUCCEEDED(sq_getinteger(v, idx, &n))) return n;
-	SQFloat f;
-	if (SQ_SUCCEEDED(sq_getfloat(v, idx, &f))) return static_cast<SQInteger>(f);
 	SQBool b;
 	if (SQ_SUCCEEDED(sq_getbool(v, idx, &b))) return b ? 1 : 0;
 	return def;

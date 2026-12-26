@@ -25,17 +25,17 @@ public:
 		_size = 0;
 		_allocated = 0;
 	}
-	sqvector(const sqvector<T>& v)
+	sqvector(const sqvector<T>& v) : sqvector()
 	{
 		copy(v);
 	}
 	void copy(const sqvector<T>& v)
 	{
-		resize(v._size);
-		for(SQUnsignedInteger i = 0; i < v._size; i++) {
-			new ((void *)&_vals[i]) T(v._vals[i]);
-		}
-		_size = v._size;
+		if(this == &v) return;
+		resize(0);
+		reserve(v._size);
+		for(; _size < v._size; ++_size)
+			new ((void *)&_vals[_size]) T(v._vals[_size]);
 	}
 	~sqvector()
 	{
@@ -45,7 +45,7 @@ public:
 			SQ_FREE(_vals, (_allocated * sizeof(T)));
 		}
 	}
-	void reserve(SQUnsignedInteger newsize) { _realloc(newsize); }
+	void reserve(SQUnsignedInteger newsize) { if(newsize > _allocated) _realloc(newsize); }
 	void resize(SQUnsignedInteger newsize, const T& fill = T())
 	{
 		if(newsize > _allocated)
@@ -79,7 +79,7 @@ public:
 	}
 	void insert(SQUnsignedInteger idx, const T& val)
 	{
-		resize(_size + 1);
+		push_back(); // use the same geometric growth as append
 		for(SQUnsignedInteger i = _size - 1; i > idx; i--) {
 			_vals[i] = _vals[i - 1];
 		}

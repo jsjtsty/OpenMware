@@ -313,11 +313,12 @@ SQChar* SQSharedState::GetScratchPad(SQInteger size)
 	SQInteger newsize;
 	if(size>0) {
 		if(_scratchpadsize < size) {
-			newsize = size + (size>>1);
+			newsize = size <= INT32_MAX - (size >> 1) ? size + (size >> 1) : size;
 			_scratchpad = (SQChar *)SQ_REALLOC(_scratchpad,_scratchpadsize,newsize);
 			_scratchpadsize = newsize;
 
-		}else if(_scratchpadsize >= (size<<5)) {
+		} else if(_scratchpadsize > 4096 && size <= (_scratchpadsize >> 5)) {
+			// Retain a small buffer across alternating long and short strings.
 			newsize = _scratchpadsize >> 1;
 			_scratchpad = (SQChar *)SQ_REALLOC(_scratchpad,_scratchpadsize,newsize);
 			_scratchpadsize = newsize;

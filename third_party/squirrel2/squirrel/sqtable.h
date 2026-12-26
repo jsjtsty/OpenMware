@@ -72,7 +72,17 @@ public:
 		}while((n = n->next));
 		return NULL;
 	}
-	bool Get(const SQObjectPtr &key,SQObjectPtr &val);
+	bool Get(const SQObjectPtr &key,SQObjectPtr &val)
+	{
+		if(type(key) == OT_NULL)
+			return false;
+		_HashNode *n = _Get(key, HashObj(key) & (_numofnodes - 1));
+		if (n) {
+			val = _realval(n->val);
+			return true;
+		}
+		return false;
+	}
 	void Remove(const SQObjectPtr &key);
 	bool Set(const SQObjectPtr &key, const SQObjectPtr &val);
 	//returns true if a new slot has been created false if it was already present
