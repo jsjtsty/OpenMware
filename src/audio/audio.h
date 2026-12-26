@@ -61,7 +61,7 @@ public:
 	float frequency(int id);
 	float position_ms(int id);
 	float total_ms(int id);
-	float peak() const { return peak_; } // loudest output sample so far (diagnostics)
+	float peak() const { std::lock_guard lock(mutex_); return peak_; } // loudest output sample so far (diagnostics)
 	bool has_device() const { return stream_ != nullptr; }
 
 private:
@@ -84,7 +84,11 @@ private:
 	void render(float* out, int frames);
 	static void SDLCALL on_audio(void* user, SDL_AudioStream* s, int additional, int total);
 
-	std::mutex mutex_;
+	// Only the game thread changes the device state. Never call SDL with mutex_ held.
+	void wake_device();
+	bool device_running_ = false;
+	float idle_ms_ = 0;
+	mutable std::mutex mutex_;
 	std::map<int, Voice> voices_;
 	int next_id_ = 1;
 	Anim<1> type_vol_[kTypes] = {Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f), Anim<1>(1.f)};

@@ -45,5 +45,35 @@ int main() {
 	audio.set_volume(a, 0, 100, 0);
 	audio.update(100);
 	check(audio.is_playing(a), "Movie fade stopped playback");
+	// Muted playback must follow exactly the same loop boundaries as audible playback.
+	omw::AudioEngine muted, audible;
+	auto tone = std::make_shared<omw::Pcm>();
+	tone->data.resize(2 * tone->rate, 16384);
+	const int m = muted.create_voice(tone), n = audible.create_voice(tone);
+	muted.set_volume(m, 0, 0, 0);
+	for (auto* engine : {&muted, &audible}) {
+		const int id = engine == &muted ? m : n;
+		engine->set_loop(id, 3, 20, 100);
+		engine->play(id);
+	}
+	for (int frame = 0; frame < 20; ++frame) {
+		muted.update(1000.f / 60);
+		audible.update(1000.f / 60);
+		check(muted.position_ms(m) == audible.position_ms(n), "Mute changed playback position");
+		check(muted.is_playing(m) == audible.is_playing(n), "Mute changed loop count");
+	}
+	check(!muted.is_playing(m) && muted.peak() == 0 && audible.peak() == 0.5f, "Unexpected muted or audible peak");
+	muted.set_pcm(m, tone);
+	muted.play(m);
+	muted.update(20);
+	muted.pause(m);
+	const float paused = muted.position_ms(m);
+	muted.update(600);
+	check(muted.position_ms(m) == paused, "Paused voice advanced");
+	muted.resume(m);
+	muted.set_volume(m, 1, 0, 0);
+	muted.update(20);
+	check(muted.peak() > 0 && muted.position_ms(m) > paused, "Unmuted voice did not resume");
+
 	return failures != 0;
 }
