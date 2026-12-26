@@ -10,25 +10,48 @@ struct ProbeResult {
     var message: String
 }
 
-/// The engine, reached through libmware (include/mware/mware.h). On macOS the game itself runs in the bundled
-/// `openmware-player` process; on iOS there are no child processes, so the library plays in this process.
+/// The engine. On macOS the launcher uses the bundled `openmware-player` executable for both probing and playing;
+/// on iOS there are no child processes, so `mware.framework` (include/mware/mware.h) plays in this process.
 enum Engine {
-    static var version: String { String(cString: mw_version()) }
+    #if os(macOS)
+    static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    }
+
+    private static var playerURL: URL? {
+        Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("openmware-player")
+    }
 
     /// Opens the archives with the keys to see whether they are good, without starting the game.
     static func probe(gameDir: URL, keys: URL) -> ProbeResult {
-        var r = mw_probe_result()
-        let ok = mw_probe(gameDir.path, keys.path, &r) != 0
-        let message = withUnsafeBytes(of: &r.message) { raw -> String in
-            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        guard let exe = playerURL else {
+            return ProbeResult(ok: false, archives: 0, message: "openmware-player not found")
         }
-        return ProbeResult(ok: ok, archives: Int(r.archives), message: message)
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = exe
+        process.arguments = [gameDir.path, "--keys", keys.path, "--probe"]
+        process.standardOutput = pipe
+        process.standardError = pipe
+        do {
+            try process.run()
+        } catch {
+            return ProbeResult(ok: false, archives: 0, message: error.localizedDescription)
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if process.terminationStatus == 0, output.hasPrefix("ok ") {
+            let count = Int(output.dropFirst(3).trimmingCharacters(in: .whitespaces)) ?? 0
+            return ProbeResult(ok: true, archives: count, message: "")
+        }
+        let message = output.hasPrefix("error ") ? String(output.dropFirst(6)) : output
+        return ProbeResult(ok: false, archives: 0, message: message)
     }
 
-    #if os(macOS)
     static func launchPlayer(gameDir: URL, keys: URL, dataDir: URL, shaders: URL, log: URL,
                              onExit: @escaping @MainActor (Int32) -> Void) throws -> Process {
-        guard let exe = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("openmware-player") else {
+        guard let exe = playerURL else {
             throw CocoaError(.fileNoSuchFile)
         }
         let process = Process()
@@ -46,6 +69,18 @@ enum Engine {
         return process
     }
     #else
+    static var version: String { String(cString: mw_version()) }
+
+    /// Opens the archives with the keys to see whether they are good, without starting the game.
+    static func probe(gameDir: URL, keys: URL) -> ProbeResult {
+        var r = mw_probe_result()
+        let ok = mw_probe(gameDir.path, keys.path, &r) != 0
+        let message = withUnsafeBytes(of: &r.message) { raw -> String in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return ProbeResult(ok: ok, archives: Int(r.archives), message: message)
+    }
+
     @MainActor
     static func run(gameDir: URL, keys: URL, dataDir: URL, shaders: URL, log: URL) async -> String? {
         guard let scene = UIApplication.shared.connectedScenes

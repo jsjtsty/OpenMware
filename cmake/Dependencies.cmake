@@ -30,7 +30,7 @@ set(SDL_VULKAN ON CACHE BOOL "" FORCE)
 FetchContent_Declare(SDL3
 	URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
 	URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+	DOWNLOAD_EXTRACT_TIMESTAMP FALSE
 	EXCLUDE_FROM_ALL)
 
 # --- zstd: the archives are zstd-compressed; only decompression is used ---------------------------
@@ -43,7 +43,7 @@ set(ZSTD_BUILD_DECOMPRESSOR ON CACHE BOOL "" FORCE)
 FetchContent_Declare(zstd
 	URL https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz
 	URL_HASH SHA256=2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+	DOWNLOAD_EXTRACT_TIMESTAMP FALSE
 	SOURCE_SUBDIR build/cmake
 	EXCLUDE_FROM_ALL)
 
@@ -59,7 +59,7 @@ else()
 	FetchContent_Declare(ZLIB
 		URL https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/refs/tags/${OMW_ZLIB_NG_VERSION}
 		URL_HASH SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
-		DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+		DOWNLOAD_EXTRACT_TIMESTAMP FALSE
 		EXCLUDE_FROM_ALL
 		OVERRIDE_FIND_PACKAGE)
 
@@ -83,7 +83,7 @@ set(FT_REQUIRE_ZLIB ON CACHE BOOL "" FORCE)
 FetchContent_Declare(freetype
 	URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-15-0
 	URL_HASH SHA256=87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+	DOWNLOAD_EXTRACT_TIMESTAMP FALSE
 	EXCLUDE_FROM_ALL)
 
 FetchContent_MakeAvailable(SDL3 zstd freetype)

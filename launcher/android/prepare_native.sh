@@ -31,6 +31,11 @@ cp "$build/libmain.so" "$app/main/jniLibs/arm64-v8a/libmain.so"
 cp "$sdl_lib" "$app/main/jniLibs/arm64-v8a/libSDL3.so"
 # FFmpeg (LGPL) stays dynamic: libavcodec.so etc.
 cp "$build"/ffmpeg-install/lib/lib*.so "$app/main/jniLibs/arm64-v8a/"
+# Strip debug info from copied .so files when AGP cannot find the NDK under ANDROID_HOME/ndk.
+strip_tool="$(find "$ndk/toolchains/llvm/prebuilt" -maxdepth 3 -name llvm-strip 2>/dev/null | head -n1 || true)"
+if [ -n "$strip_tool" ]; then
+  "$strip_tool" --strip-unneeded "$app/main/jniLibs/arm64-v8a/"*.so
+fi
 cp "$build"/ffmpeg-install/licenses/* "$app/main/assets/licenses/"
 cp "$build/licenses/FreeType-FTL.txt" "$app/main/assets/licenses/"
 cp "$root/docs/third-party.md" "$app/main/assets/licenses/THIRD-PARTY.md"

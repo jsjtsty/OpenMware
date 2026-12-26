@@ -30,8 +30,7 @@ case "$platform" in
   macos)
     cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
-    cmake --build "$build" --target mware openmware_player
-    framework="$build/mware.framework"
+    cmake --build "$build" --target openmware_player
     ;;
   ios)
     cmake -S "$root" -B "$build" -G Xcode \
@@ -45,7 +44,7 @@ esac
 
 rm -rf "$stage"
 mkdir -p "$stage/ffmpeg" "$stage/player" "$stage/shaders" "$stage/licenses"
-cp -R "$framework" "$stage/mware.framework"
+if [ "$platform" = ios ]; then cp -R "$framework" "$stage/mware.framework"; fi
 # FFmpeg's dylibs, by the names they are loaded under (libavcodec.63.dylib, not the unversioned or fully versioned links).
 find -E "$build/ffmpeg-install/lib" -maxdepth 1 -regex '.*/lib[a-z]+\.[0-9]+\.dylib' -exec cp -L {} "$stage/ffmpeg/" \;
 cp "$build/shaders/shaders.metallib" "$stage/shaders/"

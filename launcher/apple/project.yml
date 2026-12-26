@@ -42,7 +42,7 @@ targets:
       - path: Staging/macos/licenses
         type: folder
         buildPhase: resources
-      # FFmpeg (LGPL) stays dynamic: its dylibs go into Contents/Frameworks, next to mware.framework.
+      # FFmpeg (LGPL) stays dynamic: its dylibs go into Contents/Frameworks, loaded by openmware-player via @rpath.
       - path: Staging/macos/ffmpeg
         buildPhase:
           copyFiles:
@@ -59,9 +59,6 @@ targets:
             phaseOrder: postCompile
         attributes: [CodeSignOnCopy]
     dependencies:
-      - framework: Staging/macos/mware.framework
-        embed: true
-        codeSign: true
       - package: ZIPFoundation
     info:
       path: Staging/macos/Info.plist
