@@ -17,6 +17,7 @@ struct Movie::Impl {
 	std::vector<uint8_t> file;
 	Demux video;
 	AVFrame* frame = nullptr;
+	AVFrame* due = nullptr; // newest decoded frame due for display
 	AVPacket* pkt = nullptr;
 	SwsContext* sws = nullptr;
 	int w = 0, h = 0;
@@ -28,6 +29,7 @@ struct Movie::Impl {
 	~Impl() {
 		sws_freeContext(sws);
 		av_frame_free(&frame);
+		av_frame_free(&due);
 		av_packet_free(&pkt);
 	}
 
@@ -123,7 +125,12 @@ std::unique_ptr<Movie> Movie::open(std::vector<uint8_t> file, std::string* error
 	const AVFormatContext* f = d.video.fmt;
 	d.duration = f->duration > 0 ? static_cast<double>(f->duration) * 1000.0 / AV_TIME_BASE : 0.0;
 	d.frame = av_frame_alloc();
+	d.due = av_frame_alloc();
 	d.pkt = av_packet_alloc();
+	if (!d.frame || !d.due || !d.pkt) {
+		if (error) *error = "could not allocate video frame buffers";
+		return nullptr;
+	}
 	d.decode_audio();
 	return m;
 }
@@ -144,21 +151,29 @@ void Movie::rewind() {
 
 bool Movie::advance(double t_ms, std::vector<uint8_t>& rgba) {
 	Impl& d = *impl_;
+	// Decode every dependency but convert only the last frame due at this tick.
+	// Keep the next (future) frame in d.frame for the following call.
 	bool changed = false;
-	// `frame` holds the next undisplayed frame; show every frame that is due, keeping only the newest
-	while (true) {
-		if (!d.have_frame && !d.next_frame()) break;
+	while (d.have_frame || d.next_frame()) {
 		if (d.frame_time > t_ms) break;
-		d.sws = sws_getCachedContext(d.sws, d.frame->width, d.frame->height, static_cast<AVPixelFormat>(d.frame->format), d.w, d.h,
-									 AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-		rgba.resize(static_cast<size_t>(d.w) * d.h * 4);
-		uint8_t* dst[1] = {rgba.data()};
-		const int stride[1] = {d.w * 4};
-		sws_scale(d.sws, d.frame->data, d.frame->linesize, 0, d.frame->height, dst, stride);
-		changed = true;
+		av_frame_unref(d.due);
+		av_frame_move_ref(d.due, d.frame);
 		d.have_frame = false;
+		changed = true;
 	}
-	return changed;
+	if (!changed) return false;
+	d.sws = sws_getCachedContext(d.sws, d.due->width, d.due->height, static_cast<AVPixelFormat>(d.due->format), d.w, d.h,
+								 AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+	if (!d.sws) {
+		av_frame_unref(d.due);
+		return false;
+	}
+	rgba.resize(static_cast<size_t>(d.w) * d.h * 4);
+	uint8_t* dst[1] = {rgba.data()};
+	const int stride[1] = {d.w * 4};
+	const int rows = sws_scale(d.sws, d.due->data, d.due->linesize, 0, d.due->height, dst, stride);
+	av_frame_unref(d.due);
+	return rows == d.h;
 }
 
 } // namespace omw
