@@ -45,7 +45,7 @@ public:
 	void resume(int id);
 	void seek(int id, float ms);
 	void set_loop(int id, int count, float start_ms, float end_ms); // count < 0: forever; 0/1: once
-	void set_volume(int id, float v, float time_ms, int tempo);
+	void set_volume(int id, float v, float time_ms, int tempo, bool stop_on_fade_out = false);
 	void set_pan(int id, float v, float time_ms, int tempo);
 	void set_frequency(int id, float v, float time_ms, int tempo);
 	void set_time_scale(int id, float scale);
@@ -77,6 +77,7 @@ private:
 		float time_scale = 1.f;
 		int type = -1;
 		bool disused = false;
+		bool stop_after_fade = false;
 		float last_gain = 1.f;
 	};
 	Voice* find(int id);

@@ -50,7 +50,7 @@ void AudioEngine::update(float dt_ms) {
 			v.vol.update(dt_ms);
 			v.pan.update(dt_ms);
 			v.freq.update(dt_ms);
-			if (v.disused && v.playing && !v.vol.active && v.vol.value[0] <= 0.f) { // faded out: the sound is over
+			if ((v.disused || v.stop_after_fade) && v.playing && !v.vol.active && v.vol.value[0] <= 0.f) { // faded out: the sound is over
 				v.playing = v.paused = false;
 				v.pos = v.start_pos;
 			}
@@ -153,6 +153,7 @@ void AudioEngine::play(int id) {
 	}
 	v->pos = v->start_pos;
 	v->plays = 0;
+	v->stop_after_fade = false;
 	v->playing = true;
 	v->last_gain = std::max(0.f, v->vol.value[0]) * (v->type >= 0 && v->type < kTypes ? type_vol_[v->type].value[0] : 1.f);
 }
@@ -193,9 +194,12 @@ void AudioEngine::set_loop(int id, int count, float start_ms, float end_ms) {
 		v->loop_end = v->loop_end_ms * v->pcm->rate / 1000.0;
 	}
 }
-void AudioEngine::set_volume(int id, float val, float time_ms, int tempo) {
+void AudioEngine::set_volume(int id, float val, float time_ms, int tempo, bool stop_on_fade_out) {
 	std::lock_guard lock(mutex_);
-	if (Voice* v = find(id)) v->vol.start({val}, time_ms, tempo);
+	if (Voice* v = find(id)) {
+		v->vol.start({val}, time_ms, tempo);
+		v->stop_after_fade = stop_on_fade_out && v->playing && time_ms > 0 && val == 0.f;
+	}
 }
 void AudioEngine::set_pan(int id, float val, float time_ms, int tempo) {
 	std::lock_guard lock(mutex_);

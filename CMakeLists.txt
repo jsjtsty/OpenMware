@@ -156,8 +156,11 @@ foreach(_target openmware_player gpu_demo scriptrun)
 	endif()
 endforeach()
 
-# Standalone SQAction1D tempo-curve checks; does not link the script runtime.
+# Standalone engine tests.
 if(OMW_BUILD_TOOLS)
+	add_executable(test_audio tests/test_audio.cpp)
+	target_link_libraries(test_audio PRIVATE omw_audio)
+
 	add_executable(test_easing tests/test_easing.cpp src/script/easing.cpp)
 	target_include_directories(test_easing PRIVATE src)
 	if(MSVC)
