@@ -180,6 +180,32 @@ SQInteger save_image(HSQUIRRELVM v) {
 	return 0;
 }
 
+SQInteger link_sprite(HSQUIRRELVM v) {
+	auto* s = spr(v);
+	const auto name = arg_string(v, 2);
+	auto parent = host().stage && !name.empty() && name != "null" ? host().stage->find(name) : nullptr;
+	for (auto node = parent; node; node = node->parent.lock())
+		if (node.get() == s) return 0;
+	s->parent = parent;
+	return 0;
+}
+
+SQInteger create_camera(HSQUIRRELVM v) {
+	auto* s = spr(v);
+	s->camera_fov = arg_float(v, 2);
+	s->camera_aspect = arg_float(v, 3);
+	s->near_clip = arg_float(v, 4, 1.f);
+	s->far_clip = arg_float(v, 5, 100000.f);
+	sq_pushbool(v, SQTrue);
+	return 1;
+}
+
+SQInteger set_camera(HSQUIRRELVM v) {
+	const auto name = arg_string(v, 2);
+	spr(v)->camera = host().stage && !name.empty() && name != "null" ? host().stage->find(name) : nullptr;
+	return 0;
+}
+
 SQInteger set_surface(HSQUIRRELVM v) { // (target sprite name; "null"/empty: the screen)
 	const std::string name = arg_string(v, 2);
 	Sprite* s = spr(v);
@@ -264,8 +290,8 @@ SQInteger set_uv_offset(HSQUIRRELVM v) { // (u, v) in thousandths of the image: 
 
 SQInteger set_pivot(HSQUIRRELVM v) { // pixels relative to the sprite's center (verified against SetVertex in function.nut)
 	Sprite* s = spr(v);
-	if (s->width > 0) s->pivot_x = 0.5f + arg_float(v, 2) / s->width;
-	if (s->height > 0) s->pivot_y = 0.5f + arg_float(v, 3) / s->height;
+	s->pivot_x = arg_float(v, 2);
+	s->pivot_y = arg_float(v, 3);
 	return 0;
 }
 SQInteger get_size(HSQUIRRELVM v) {
@@ -353,6 +379,8 @@ SQInteger set_mask(HSQUIRRELVM v) { // (sprite name)
 } // namespace
 
 void register_sprite_property_methods(ScriptHost& h) {
+	h.add_method("link", link_sprite);
+	h.add_method("setCamera", set_camera);
 	h.add_method("setSurface", set_surface); // sprites and texts alike
 	h.add_method("setMask", set_mask);
 	h.add_method("setUVOffset", set_uv_offset);
@@ -676,6 +704,17 @@ static void register_effect_methods(ScriptHost& h) {
 
 static void register_sprite_members(ScriptHost& h, SQFUNCTION constructor, bool render_target = false);
 void register_sprite_class(ScriptHost& h) {
+	// A camera shares the stage's named, animated nodes but has no drawable of its own.
+	h.begin_class("SQCamera");
+	h.add_method("constructor", ctor);
+	h.add_method("create", create_camera);
+	h.add_method("move3D", move3d);
+	h.add_method("getMove", get_move);
+	h.add_method("isMoving", is_moving);
+	h.add_method("setTimeScale", set_time_scale);
+	h.add_method("getFov", [](HSQUIRRELVM v) -> SQInteger { sq_pushfloat(v, spr(v)->camera_fov); return 1; });
+	h.end_class();
+
 	h.begin_class("Vector3D");
 	for (const char* k : {"x", "y", "z"}) { // members must exist as class slots for scripts to assign them
 		sq_pushstring(h.vm(), k, -1);

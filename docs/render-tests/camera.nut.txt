@@ -1,0 +1,23 @@
+// Expect a 320 x 160 red rectangle centered at (512, 288) on blue.
+// The pan cancels the layer offset, then the camera applies 0.8 zoom and 4x perspective.
+::sky <- SQSprite("sky");
+sky.createColor(1024, 576, 0.0, 0.0, 1.0);
+sky.setPriority(29000);
+::eye <- SQCamera("eye");
+eye.create(32.13, 1024.0 / 576, 1, 100000);
+eye.move3D(0, 0, -1000, 0, 0);
+eye.getMove();
+assert(SQMATH_RET_1 == 0 && SQMATH_RET_3 == -1000);
+::zoomNode <- SQSprite("zoomNode");
+zoomNode.createColor(0, 0, 1.0, 0.0, 0.0);
+zoomNode.setPivot(512, 288);
+zoomNode.scale(0.8, 0.8, 0, 0);
+::panNode <- SQSprite("panNode");
+panNode.move(-110, -6, 0, 0);
+panNode.link("zoomNode");
+::card <- SQSprite("card");
+card.createColor(100, 50, 1.0, 0.0, 0.0);
+card.setPriority(30000);
+card.move3D(572, 269, -750, 0, 0);
+card.link("panNode");
+card.setCamera("eye", -1, -1);

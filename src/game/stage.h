@@ -123,7 +123,11 @@ struct Sprite {
 		bool on = false;
 		void apply(float u_now, Anim<3>& move) const;
 	} bezier;
-	float pivot_x = 0.5f, pivot_y = 0.5f; // rotation/scale centre as a fraction of the size
+	float pivot_x = 0, pivot_y = 0; // pixel offsets from centre, also valid for zero-size transform nodes
+	std::weak_ptr<Sprite> parent, camera;
+	float camera_fov = 0; // vertical degrees on a perspective camera node
+	float camera_aspect = 0;
+	float near_clip = 1, far_clip = 100000;
 
 	std::function<void(float dt_ms)> tick; // optional per-frame hook (text typing)
 

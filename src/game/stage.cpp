@@ -107,7 +107,7 @@ DrawQuad make_quad(const Sprite* s, const Sprite::Pose* pose = nullptr) {
 	d.texture = s->texture;
 	d.a = s->fade.value[0];
 	const float w = s->width, h = s->height;
-	const float px = s->pivot_x * w, py = s->pivot_y * h;
+	const float px = w * 0.5f + s->pivot_x, py = h * 0.5f + s->pivot_y;
 	const float mx = pose ? pose->move[0] : s->move.value[0], my = pose ? pose->move[1] : s->move.value[1];
 	const float rz = pose ? pose->rotate[2] : s->rotate.value[2];
 	const float sx = pose ? pose->scale[0] : s->scale.value[0], sy = pose ? pose->scale[1] : s->scale.value[1];
@@ -120,6 +120,33 @@ DrawQuad make_quad(const Sprite* s, const Sprite::Pose* pose = nullptr) {
 		d.r[i] = s->color[i].value[0] / 255.f;
 		d.g[i] = s->color[i].value[1] / 255.f;
 		d.b[i] = s->color[i].value[2] / 255.f;
+	}
+	// Links transform child coordinates around the parent's local pivot. The game
+	// uses zero-size parents to pan and zoom before projecting each layer at its Z.
+	for (auto p = s->parent.lock(); p && !p->released; p = p->parent.lock()) {
+		const float x = p->width * 0.5f + p->pivot_x, y = p->height * 0.5f + p->pivot_y;
+		const float c = std::cos(p->rotate.value[2]), snp = std::sin(p->rotate.value[2]);
+		for (int i = 0; i < 4; ++i) {
+			const float dx = (d.x[i] - x) * p->scale.value[0], dy = (d.y[i] - y) * p->scale.value[1];
+			d.x[i] = p->move.value[0] + p->shake.off[0] + x + dx * c - dy * snp;
+			d.y[i] = p->move.value[1] + p->shake.off[1] + y + dx * snp + dy * c;
+		}
+	}
+	if (auto cam = s->camera.lock(); cam && !cam->released && cam->camera_fov > 0 && cam->camera_fov < 180) {
+		const float depth = (pose ? pose->move[2] : s->move.value[2]) - cam->move.value[2];
+		if (depth < cam->near_clip || depth > cam->far_clip || depth <= 0) {
+			DrawQuad clipped{};
+			clipped.a = 0;
+			return clipped;
+		}
+		const float cx = Stage::kWidth * 0.5f, cy = Stage::kHeight * 0.5f;
+		const float half_fov = cam->camera_fov * (3.14159265f / 360.f);
+		const float factor = cy / (std::tan(half_fov) * depth);
+		const float aspect_scale = cam->camera_aspect > 0 ? (cx / cy) / cam->camera_aspect : 1.f;
+		for (int i = 0; i < 4; ++i) {
+			d.x[i] = cx + (d.x[i] - cx - cam->move.value[0]) * factor * aspect_scale;
+			d.y[i] = cy + (d.y[i] - cy - cam->move.value[1]) * factor;
+		}
 	}
 	float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
 	if (s->texture && s->kind == Sprite::Kind::Image) {
@@ -364,11 +391,15 @@ void Stage::build_draw_list(DrawList& out) const {
 namespace {
 bool sprite_hit(const Sprite& s, float x, float y) {
 	if (s.width <= 0 || s.height <= 0 || s.scale.value[0] == 0 || s.scale.value[1] == 0) return false;
-	const float px = s.pivot_x * s.width, py = s.pivot_y * s.height;
-	const float cs = std::cos(s.rotate.value[2]), sn = std::sin(s.rotate.value[2]);
-	const float ox = x - s.move.value[0] - px, oy = y - s.move.value[1] - py;
-	const float dx = ox * cs + oy * sn, dy = -ox * sn + oy * cs; // inverse rotation
-	const float lx = dx / s.scale.value[0] + px, ly = dy / s.scale.value[1] + py;
+	// Invert the rendered quad so linked and projected controls follow the image.
+	const auto q = make_quad(&s);
+	const float ax = q.x[1] - q.x[0], ay = q.y[1] - q.y[0];
+	const float bx = q.x[3] - q.x[0], by = q.y[3] - q.y[0];
+	const float det = ax * by - ay * bx;
+	if (det == 0) return false;
+	const float dx = x - q.x[0], dy = y - q.y[0];
+	const float lx = (dx * by - dy * bx) / det * s.width;
+	const float ly = (dy * ax - dx * ay) / det * s.height;
 	if (lx < 0 || ly < 0 || lx >= s.width || ly >= s.height) return false;
 	if (s.check_alpha && s.texture && !s.texture->alpha.empty()) {
 		const float sw = s.sub_w > 0 ? static_cast<float>(s.sub_w) : static_cast<float>(s.texture->w - s.sub_x);
