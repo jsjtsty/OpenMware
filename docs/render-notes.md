@@ -79,3 +79,24 @@ Other platforms choose the factor from the desktop height. `OMW_SS` overrides th
 logical. `RenderPass::hi` marks passes that live at frame resolution. Text bitmaps are rasterized at the same factor
 (`rasterize_text(..., scale)`) while the sprite keeps its logical size. Surfaces (`SQSpriteRenderTarget`) stay at 1x; a capture
 sprite drawn inside a surface pass would mismatch (not seen in the game). Screenshots (`--shot`) use the supersampled frame size.
+
+## Frame pacing and idle scenes
+
+The player advances input, scripts, animation and sound at 60 Hz. The standalone
+loop sleeps until the next tick. UIKit drives its own callbacks and returns early
+between ticks. A higher display refresh rate no longer triggers extra draws.
+
+In real time the player compares the draw list with the last successful
+presentation. A window event or an updated texture forces another draw, even
+when sprite positions are unchanged. A cleared surface can be reused when it
+is drawn before being sampled. Active captures and surfaces that read back
+the previous frame still render. Hidden windows skip screen-only frames while
+continuing game logic. The engine keeps playback and script timers running.
+
+Set `OMW_RENDER_ALL=1` to bypass frame reuse for comparison. Scripted frame
+runs and PNG captures bypass reuse automatically. To check the frame decisions
+without a display, build with `OMW_BUILD_TOOLS=ON` and run
+`ctest --test-dir build --output-on-failure`. For device measurements, compare
+the same static dialogue, advancing text, video, and a minimize/restore cycle
+at the same resolution and brightness. Check frame submissions and energy
+separately, since CPU timing alone cannot quantify battery savings.

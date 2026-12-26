@@ -387,9 +387,11 @@ bool Session::tick(bool wait_when_idle) {
 	}
 	stage.build_draw_list(items);
 	// A screen capture that has no picture yet is taken by the renderer, so this frame is drawn even when behind.
-	for (const RenderPass& p : items)
-		for (const DrawItem& d : p.items)
-			if (d.snap == DrawItem::Snap::Capture && d.texture && d.texture->copies == 0) present = true;
+	if (!present) {
+		for (const RenderPass& p : items)
+			for (const DrawItem& d : p.items)
+				if (d.snap == DrawItem::Snap::Capture && d.texture && d.texture->copies == 0) present = true;
+	}
 	for (const auto& [f, path] : opt.shots_at)
 		if (f == frame) renderer.save_frame_png(items, path_from_utf8(path));
 	const bool last = opt.frames >= 0 && frame == opt.frames - 1;

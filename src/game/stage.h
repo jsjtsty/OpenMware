@@ -98,8 +98,10 @@ struct Sprite {
 			raster.update(dt);
 			lens.update(dt);
 			constexpr float kTau = 6.2831853f;
-			ripple_phase = std::fmod(ripple_phase + ripple.value[2] * dt * 0.001f * kTau, kTau);
-			raster_phase = std::fmod(raster_phase + raster.value[2] * dt * 0.001f * kTau, kTau);
+			if (ripple.value[2] != 0 || std::abs(ripple_phase) >= kTau)
+				ripple_phase = std::fmod(ripple_phase + ripple.value[2] * dt * 0.001f * kTau, kTau);
+			if (raster.value[2] != 0 || std::abs(raster_phase) >= kTau)
+				raster_phase = std::fmod(raster_phase + raster.value[2] * dt * 0.001f * kTau, kTau);
 		}
 	} fx;
 	// SetBlur (afterimages, Diesel::CEffectBlur): the transform of every frame is recorded; `count` ghosts are drawn at the

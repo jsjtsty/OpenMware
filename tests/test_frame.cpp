@@ -64,6 +64,17 @@ int main() {
 	a->is_target = true;
 	stage.build_draw_list(list);
 	CHECK(list.size() == 2 && list.front().target == &texture && history.needs_draw(list, 1, false));
+	history.presented(list, 1);
+	stage.build_draw_list(list);
+	CHECK(!history.needs_draw(list, 1, true)); // surface drawn before use
+	b->surface = a;
+	b->mask = a;
+	stage.build_draw_list(list);
+	history.presented(list, 1);
+	stage.build_draw_list(list);
+	CHECK(history.needs_draw(list, 1, true)); // feedback through the mask
+	b->mask.reset();
+	b->surface.reset();
 	a->is_capture = true;
 	stage.build_draw_list(list);
 	CHECK(history.needs_draw(list, 1, false));

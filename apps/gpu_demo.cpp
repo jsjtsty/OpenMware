@@ -161,16 +161,24 @@ int main(int argc, char** argv) {
 	}
 
 	const int max_frames = argc > 2 ? std::atoi(argv[2]) : -1;
+	bool redraw = true;
 	for (int frame = 0; max_frames < 0 || frame < max_frames;) {
+		// The interactive demo is static. Keep explicit frame-count runs continuous.
+		if (!redraw && !SDL_WaitEvent(nullptr)) break;
 		SDL_Event e;
 		bool quit = false;
-		while (SDL_PollEvent(&e)) quit |= e.type == SDL_EVENT_QUIT;
+		while (SDL_PollEvent(&e)) {
+			quit |= e.type == SDL_EVENT_QUIT;
+			if (e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST) redraw = true;
+		}
 		if (quit) break;
+		if (!redraw) continue;
 		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu.device);
 		SDL_GPUTexture* swap = nullptr;
 		Uint32 sw, sh;
 		if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, gpu.window, &swap, &sw, &sh) || !swap) {
 			SDL_SubmitGPUCommandBuffer(cmd);
+			SDL_WaitEventTimeout(nullptr, 100);
 			continue;
 		}
 		SDL_GPUColorTargetInfo c{};
@@ -192,6 +200,7 @@ int main(int argc, char** argv) {
 		SDL_DrawGPUPrimitives(rp, static_cast<Uint32>(verts.size()), 1, 0, 0);
 		SDL_EndGPURenderPass(rp);
 		SDL_SubmitGPUCommandBuffer(cmd);
+		redraw = max_frames >= 0;
 		frame++;
 	}
 	SDL_ReleaseGPUBuffer(gpu.device, vbuf);
