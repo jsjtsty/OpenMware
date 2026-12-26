@@ -3,10 +3,8 @@
 #include "game/game_files.h"
 #include "script/bind.h"
 #include "script/host.h"
-#include "util/shared_cache.h"
 
 #include <cstdio>
-#include <map>
 
 namespace omw {
 namespace {
@@ -36,20 +34,15 @@ SQInteger ret_false(HSQUIRRELVM v) { sq_pushbool(v, SQFalse); return 1; }
 
 // Decoded files by archive path. Every voice using a file shares one decode. Short files (effects, voice lines) are also kept
 // while idle, least recently used first, within a 64 MB budget; long ones (music) live only while a voice plays them.
-SharedCache<const Pcm>& cache() {
-	static SharedCache<const Pcm> c(64u << 20);
-	return c;
-}
-
 std::shared_ptr<const Pcm> load_pcm(const std::string& path) {
 	ScriptHost& h = host();
-	if (auto p = cache().find(path)) return p;
+	if (auto p = h.sound_cache.find(path)) return p;
 	std::vector<uint8_t> data;
 	if (!h.files || !h.files->read(path, data)) return nullptr;
 	auto pcm = decode_ogg(data);
 	if (!pcm) return nullptr;
 	const size_t bytes = pcm->data.size() * sizeof(int16_t);
-	cache().insert(path, pcm, bytes, bytes < (6u << 20));
+	h.sound_cache.insert(path, pcm, bytes, bytes < (6u << 20));
 	return pcm;
 }
 
@@ -64,7 +57,7 @@ bool ensure_loaded(SoundRef* s) {
 	return true;
 }
 
-SQInteger create(HSQUIRRELVM v) { // (path) -> 0 on success, -1 when the file does not exist or cannot be decoded
+SQInteger create(HSQUIRRELVM v) { // (path) -> 0 on success, -1 when absent. Decode lazily on play.
 	SoundRef* s = sqb::self<SoundRef>(v);
 	ScriptHost& h = host();
 	if (!s || !h.audio || !h.files) {
@@ -72,8 +65,12 @@ SQInteger create(HSQUIRRELVM v) { // (path) -> 0 on success, -1 when the file do
 		return 1;
 	}
 	s->path = arg_string(v, 2);
-	std::vector<uint8_t> probe;
-	if (!h.files->read(s->path, probe)) {
+	// Match the archive lookup rules so spelling variants share one decode.
+	for (char& c : s->path) {
+		if (c == '\\') c = '/';
+		if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+	}
+	if (!h.files->exists(s->path)) {
 		if (h.verbose) std::printf("[sound] missing %s\n", s->path.c_str());
 		sq_pushinteger(v, -1);
 		return 1;

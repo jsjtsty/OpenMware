@@ -34,7 +34,10 @@ public:
 			index_.erase(it);
 			return nullptr;
 		}
-		retain(key, e, p);
+		if (e.keep) {
+			retain(key, e, p);
+			trim(); // a live but evicted entry just rejoined the idle list
+		}
 		return p;
 	}
 
@@ -44,6 +47,7 @@ public:
 		unretain(e);
 		e.weak = p;
 		e.bytes = bytes;
+		e.keep = keep;
 		if (keep) retain(key, e, p);
 		trim();
 		if (index_.size() > prune_at_) prune();
@@ -95,6 +99,7 @@ private:
 	struct Entry {
 		std::weak_ptr<T> weak;
 		size_t bytes = 0;
+		bool keep = false;
 		bool retained = false;
 		typename std::list<Node>::iterator pos;
 	};

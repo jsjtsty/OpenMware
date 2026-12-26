@@ -2,6 +2,7 @@
 #pragma once
 
 #include "archive/npk.h"
+#include "util/shared_cache.h"
 
 #include <squirrel.h>
 
@@ -33,6 +34,7 @@ struct AppState {
 class Stage;
 class Renderer2D;
 class AudioEngine;
+struct Pcm;
 struct InputState;
 class GameFiles;
 
@@ -45,6 +47,7 @@ public:
 	Stage* stage = nullptr;       // set by the game; null when running headless (scriptrun)
 	Renderer2D* renderer = nullptr;
 	AudioEngine* audio = nullptr;
+	SharedCache<const Pcm> sound_cache{64u << 20}; // archive names are local to this session
 	InputState* input = nullptr;
 	const GameFiles* files = nullptr; // archive file system (media/...); save files live on the real disk
 

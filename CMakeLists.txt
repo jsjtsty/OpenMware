@@ -158,6 +158,9 @@ endforeach()
 
 # Standalone engine tests.
 if(OMW_BUILD_TOOLS)
+	add_executable(test_cache tests/test_cache.cpp)
+	target_include_directories(test_cache PRIVATE src)
+
 	add_executable(test_frame tests/test_frame.cpp)
 	target_link_libraries(test_frame PRIVATE omw_game)
 
