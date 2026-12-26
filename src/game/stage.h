@@ -137,6 +137,7 @@ struct Sprite {
 
 // One quad of the frame, in virtual 1024x576 pixel coordinates before projection.
 struct DrawQuad {
+	bool operator==(const DrawQuad&) const = default;
 	Texture* texture = nullptr;
 	float x[4], y[4];       // corner positions in game pixels (TL, TR, BR, BL)
 	float u[4], v[4];       // texture coordinates
@@ -145,10 +146,11 @@ struct DrawQuad {
 };
 
 struct DrawItem : DrawQuad {
+	bool operator==(const DrawItem&) const = default;
 	int blend = BLEND_NORMAL;
 	// mask / displacement sprites are drawn into screen-space helper textures; transition rule image + progress
 	bool has_mask = false, has_disp = false;
-	DrawQuad mask, disp;
+	DrawQuad mask{}, disp{};
 	Texture* trans_tex = nullptr; // null: no transition
 	float trans_now = 0.f, trans_rate = 0.3f;
 	// Snapshots of the pass target drawn so far: Screen sprites show the region (rx, ry, rw, rh) of it; capture sprites first
@@ -162,6 +164,7 @@ struct DrawItem : DrawQuad {
 // One render pass. Draw: the items drawn into `target` (null: the game frame) or temporary slot `temp_target`, in order.
 // Blur/Color: a post effect of temporary slot `in_temp` written to `temp_target`.
 struct RenderPass {
+	bool operator==(const RenderPass&) const = default;
 	enum class Op { Draw, Blur, Color, Warp } op = Op::Draw;
 	Texture* target = nullptr;
 	int temp_target = -1;

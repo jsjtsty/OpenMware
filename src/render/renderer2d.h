@@ -37,6 +37,8 @@ public:
 	void replace_dynamic_texture(Texture* t, int w, int h, const uint8_t* rgba);
 	void destroy_dynamic_texture(Texture* t);
 	FontLibrary& fonts() { return fonts_; }
+	// Creation also invalidates cached draw lists because texture addresses can be reused.
+	uint64_t texture_revision() const { return texture_revision_; }
 	int supersample() const { return ss_; }
 	// Offscreen surface the stage draws sprites into (SQSpriteRenderTarget); freed with destroy_dynamic_texture.
 	Texture* create_target(int w, int h);
@@ -88,6 +90,7 @@ private:
 	SDL_GPUBuffer* vbuf_ = nullptr;
 	SDL_GPUTransferBuffer* vtransfer_ = nullptr;
 	size_t vcapacity_ = 0;
+	uint64_t texture_revision_ = 0;
 	Texture white_;
 	std::vector<std::unique_ptr<Texture>> dynamic_;
 	FontLibrary fonts_;

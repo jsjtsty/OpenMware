@@ -212,15 +212,35 @@ std::shared_ptr<Sprite> Stage::find(const std::string& name) const {
 }
 
 void Stage::build_draw_list(DrawList& out) const {
-	out.clear();
 	std::vector<const Sprite*> order;
 	order.reserve(sprites_.size());
-	for (const auto& s : sprites_)
-		if (s->kind != Sprite::Kind::None && !s->is_mask && !s->released && !s->erase && s->fade.value[0] > 0.f) order.push_back(s.get());
-	std::stable_sort(order.begin(), order.end(), [](const Sprite* a, const Sprite* b) {
+	bool flat = true;
+	for (const auto& s : sprites_) {
+		if (s->kind == Sprite::Kind::None || s->is_mask || s->released || s->erase || !(s->fade.value[0] > 0.f)) continue;
+		order.push_back(s.get());
+		if (s->is_target || !s->surface.expired() || s->fx.any() || s->blur.on) flat = false;
+	}
+	// Creation order is unique, so equal priorities need no stable sort buffer.
+	std::sort(order.begin(), order.end(), [](const Sprite* a, const Sprite* b) {
 		return a->priority != b->priority ? a->priority < b->priority : a->order < b->order;
 	});
 
+	// The usual single screen pass needs neither surface buckets nor intermediate copies.
+	if (flat) {
+		if (out.size() != 1 || out.front().op != RenderPass::Op::Draw || out.front().target || out.front().temp_target >= 0) {
+			out.clear();
+			out.emplace_back();
+		}
+		auto& pass = out.front();
+		pass.hi = true;
+		pass.w = kWidth;
+		pass.h = kHeight;
+		pass.items.clear();
+		pass.items.reserve(order.size());
+		for (const Sprite* s : order) pass.items.push_back(make_item(s));
+		return;
+	}
+	out.clear();
 	// Sprites per surface (null: the game frame), then the passes with the surfaces a surface contains first.
 	struct Entry {
 		const Sprite* s;
@@ -382,6 +402,7 @@ void Stage::build_draw_list(DrawList& out) const {
 			pass.w = kWidth;
 			pass.h = kHeight;
 		}
+		pass.items.reserve(list.size());
 		for (auto& e : list) pass.items.push_back(std::move(e.item));
 		out.push_back(std::move(pass));
 	};
@@ -419,13 +440,10 @@ void Stage::update_pointer(float x, float y) {
 	hits_.clear();
 	for (const auto& sp : sprites_) {
 		const Sprite* s = sp.get();
-		if (!s->clickable || s->released || !sprite_hit(*s, x, y)) continue;
-		if (!hot_ || s->priority > hot_->priority || (s->priority == hot_->priority && s->order > hot_->order)) hot_ = s;
-	}
-	if (!hot_) return;
-	for (const auto& sp : sprites_) {
-		const Sprite* s = sp.get();
-		if (s->clickable && !s->released && s->priority == hot_->priority && sprite_hit(*s, x, y)) hits_.push_back(s);
+		if (!s->clickable || s->released || (hot_ && s->priority < hot_->priority) || !sprite_hit(*s, x, y)) continue;
+		if (!hot_ || s->priority > hot_->priority) hits_.clear();
+		hits_.push_back(s);
+		if (hits_.size() == 1 || s->order > hot_->order) hot_ = s;
 	}
 }
 

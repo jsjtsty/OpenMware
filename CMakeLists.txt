@@ -158,6 +158,9 @@ endforeach()
 
 # Standalone engine tests.
 if(OMW_BUILD_TOOLS)
+	add_executable(test_frame tests/test_frame.cpp)
+	target_link_libraries(test_frame PRIVATE omw_game)
+
 	add_executable(test_squirrel tests/test_squirrel.cpp)
 	target_link_libraries(test_squirrel PRIVATE squirrel2::squirrel2)
 

@@ -22,6 +22,7 @@ struct InputState {
 	float mouse_x = 0, mouse_y = 0, mouse_dx = 0, mouse_dy = 0;
 	int wheel = 0; // +1 up, -1 down this frame
 	bool quit = false;
+	bool redraw = false; // window or display changed during this poll
 
 	// Call once per frame before the script runs: drains SDL events and updates the state.
 	void poll(SDL_Window* window, int game_w, int game_h, float dt_ms);

@@ -124,6 +124,7 @@ void InputState::poll(SDL_Window* window, int game_w, int game_h, float dt_ms) {
 	std::fill(std::begin(key_released), std::end(key_released), false);
 	mouse_pressed[0] = mouse_pressed[1] = mouse_released[0] = mouse_released[1] = false;
 	wheel = 0;
+	redraw = false;
 
 	// fingers: a lifted one is gone after the frame that reported UP, a new one turns into a held one
 	for (auto& t : touches) {
@@ -165,6 +166,8 @@ void InputState::poll(SDL_Window* window, int game_w, int game_h, float dt_ms) {
 	}
 	SDL_Event e;
 	while (SDL_PollEvent(&e)) {
+		if ((e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST) ||
+			e.type == SDL_EVENT_DID_ENTER_FOREGROUND) redraw = true;
 		switch (e.type) {
 		case SDL_EVENT_QUIT: quit = true; break;
 		case SDL_EVENT_KEY_DOWN:

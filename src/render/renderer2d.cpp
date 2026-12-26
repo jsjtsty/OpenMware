@@ -199,6 +199,7 @@ Texture* Renderer2D::create_target(int w, int h) {
 	t->w = w;
 	t->h = h;
 	if (!t->gpu) return nullptr;
+	++texture_revision_;
 	dynamic_.push_back(std::move(t));
 	return dynamic_.back().get();
 }
@@ -240,6 +241,7 @@ void Renderer2D::shutdown() {
 }
 
 Texture* Renderer2D::create_dynamic_texture(int w, int h, const uint8_t* rgba) {
+	++texture_revision_;
 	auto t = std::make_unique<Texture>();
 	t->gpu = gpu_->create_texture_rgba8(w, h, rgba);
 	t->w = w;
@@ -249,6 +251,7 @@ Texture* Renderer2D::create_dynamic_texture(int w, int h, const uint8_t* rgba) {
 }
 
 void Renderer2D::replace_dynamic_texture(Texture* t, int w, int h, const uint8_t* rgba) {
+	++texture_revision_;
 	if (t->gpu) SDL_ReleaseGPUTexture(gpu_->device, t->gpu);
 	t->gpu = gpu_->create_texture_rgba8(w, h, rgba);
 	t->w = w;
@@ -326,6 +329,7 @@ std::shared_ptr<Texture> Renderer2D::texture(const std::string& path) {
 		SDL_ReleaseGPUTexture(gpu_->device, tex->gpu);
 		tex->gpu = nullptr;
 	}
+	++texture_revision_;
 	tex->gpu = gpu_->create_texture_rgba8(img.w, img.h, img.rgba.data());
 	if (!tex->gpu) return nullptr;
 	tex->w = img.w;
@@ -656,6 +660,7 @@ void Renderer2D::draw_passes(SDL_GPUCommandBuffer* cmd, const DrawList& list) {
 
 bool Renderer2D::render_frame(const DrawList& list) {
 	SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device);
+	if (!cmd) return false;
 	SDL_GPUTexture* swap = nullptr;
 	Uint32 sw = 0, sh = 0;
 	if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, gpu_->window, &swap, &sw, &sh) || !swap) {
@@ -713,8 +718,7 @@ bool Renderer2D::render_frame(const DrawList& list) {
 	bi.clear_color = {0.f, 0.f, 0.f, 1.f};
 	bi.filter = SDL_GPU_FILTER_LINEAR;
 	SDL_BlitGPUTexture(cmd, &bi);
-	SDL_SubmitGPUCommandBuffer(cmd);
-	return true;
+	return SDL_SubmitGPUCommandBuffer(cmd);
 }
 
 bool Renderer2D::save_frame_png(const DrawList& list, const std::filesystem::path& path) {

@@ -1,4 +1,5 @@
 #include "api/session.h"
+#include "api/frame_history.h"
 
 #include "audio/audio.h"
 #include "game/game_files.h"
@@ -206,6 +207,7 @@ private:
 	std::unique_ptr<ScriptHost> script;
 	InputState input;
 	DrawList items;
+	FrameHistory history;
 	std::string err;
 	int frame = 0;
 	int catch_up = 0;
@@ -288,6 +290,7 @@ int Session::start_script(std::string* error) {
 	if (!host.import("media/script/main.nut", &err))
 		return fail(error, 1, "boot failed: " + err);
 	input = InputState{};
+	history.invalidate();
 	host.input = &input;
 	last_ns = SDL_GetTicksNS();
 	acc_ns = step_ns;
@@ -319,14 +322,13 @@ bool Session::tick(bool wait_when_idle) {
 	auto& host = *script;
 	auto& stage = *this->stage;
 	bool present = true;
-	// Fixed 60 Hz logic. Present at the display rate and limit catch-up after a stall.
+	// Fixed 60 Hz logic. UIKit owns its display link, so only the standalone loop sleeps.
 	if (realtime) {
 		const Uint64 now = SDL_GetTicksNS();
 		acc_ns += std::min<Uint64>(now - last_ns, 250000000ull);
 		last_ns = now;
 		if (acc_ns < step_ns) {
-			if (!items.empty()) renderer.render_frame(items);
-			else if (wait_when_idle) SDL_DelayNS(1000000);
+			if (wait_when_idle) SDL_DelayNS(step_ns - acc_ns);
 			return true;
 		}
 		acc_ns -= step_ns;
@@ -370,6 +372,7 @@ bool Session::tick(bool wait_when_idle) {
 			input.tap_mouse();
 		}
 	input.poll(gpu.window, Stage::kWidth, Stage::kHeight, 1000.f / 60.f);
+	if (input.redraw) history.invalidate();
 	stage.update_pointer(input.mouse_x, input.mouse_y);
 	if (!host.resume_frame(&err)) {
 		std::fprintf(stderr, "script error at frame %d: %s\n", frame, err.c_str());
@@ -382,7 +385,6 @@ bool Session::tick(bool wait_when_idle) {
 		std::printf("[mem] frame %d: sprites %zu, textures kept %zu (%zu MB) of %zu keys, dynamic %zu\n", frame, stage.size(), cs.kept,
 					cs.kept_bytes >> 20, cs.keys, cs.dynamic);
 	}
-	items.clear();
 	stage.build_draw_list(items);
 	// A screen capture that has no picture yet is taken by the renderer, so this frame is drawn even when behind.
 	for (const RenderPass& p : items)
@@ -401,7 +403,15 @@ bool Session::tick(bool wait_when_idle) {
 		renderer.save_frame_png(items, path_from_utf8(opt.shot));
 		std::printf("saved %s (%zu quads, %zu sprites)\n", opt.shot.c_str(), items.empty() ? size_t(0) : items.back().items.size(), stage.size());
 	} else if ((render_all || (opt.shot.empty() && opt.shots_at.empty())) && present) {
-		renderer.render_frame(items);
+		if (!realtime || render_all) {
+			renderer.render_frame(items);
+		} else {
+			const bool visible = !(SDL_GetWindowFlags(gpu.window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED));
+			if (history.needs_draw(items, renderer.texture_revision(), visible)) {
+				if (renderer.render_frame(items) && visible) history.presented(items, renderer.texture_revision());
+				else history.invalidate();
+			}
+		}
 	}
 	frame++;
 #ifndef _WIN32
