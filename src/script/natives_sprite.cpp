@@ -262,10 +262,10 @@ SQInteger set_uv_offset(HSQUIRRELVM v) { // (u, v) in thousandths of the image: 
 	return 0;
 }
 
-SQInteger set_pivot(HSQUIRRELVM v) { // TODO: unit unverified (assumed pixels from the top-left corner)
+SQInteger set_pivot(HSQUIRRELVM v) { // pixels relative to the sprite's center (verified against SetVertex in function.nut)
 	Sprite* s = spr(v);
-	if (s->width > 0) s->pivot_x = arg_float(v, 2) / s->width;
-	if (s->height > 0) s->pivot_y = arg_float(v, 3) / s->height;
+	if (s->width > 0) s->pivot_x = 0.5f + arg_float(v, 2) / s->width;
+	if (s->height > 0) s->pivot_y = 0.5f + arg_float(v, 3) / s->height;
 	return 0;
 }
 SQInteger get_size(HSQUIRRELVM v) {
