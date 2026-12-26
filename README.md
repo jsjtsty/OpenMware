@@ -2,63 +2,81 @@
 
 [简体中文](README.zh-CN.md)
 
-An open-source reimplementation of the engine behind a family of Japanese visual novels (the "Mware" engine), written in C++20. It runs the original game data and Squirrel scripts: the engine only needs a legitimately owned copy of the game.
+An open-source C++20 reimplementation of the "Mware" engine used by several Japanese visual novels. It runs original game archives and Squirrel scripts directly — you only need a legitimately owned copy of the game.
 
-The current target is the Steam Chinese release of *君与彼女与彼女之恋* (*You and Me and Her*).
+**This repository contains no game data or assets.** Decryption keys for the currently supported games are kept in `keys.local.txt` (private repository; remove it before making the repository public).
 
-**This repository contains no game data and no assets.** You supply your own copy of the game. The NPK archive keys of the supported game are in `keys.local.txt` (private repository; remove the file before making it public).
+## Supported Games
 
-## Status
+| Game | Archive / Engine Variant | Notes |
+| --- | --- | --- |
+| *You and Me and Her* (*君与彼女与彼女之恋*, Steam Chinese release) | NPK3 (AES-256 + zstd), newer Mware | Title, prologue, main routes, 2nd-playthrough dark route (with its separate UI), and 3rd-playthrough scenes/effects are playable |
+| *The Song of Saya* (*沙耶之歌*) | NPK2 (DEFLATE/zlib), legacy Mware | Loads `N4_sys.npk`, `setting.ini` screen size (`1280x960` 4:3), `.nps` text scripts, per-mille colors, `SCREEN` sprites, and save thumbnails |
 
-Work in progress. The engine boots the game and plays the title, the prologue, the story after the first choice and the second-playthrough "dark" route (including its separate UI), with text, sprites, transitions, effects, sound, WMV cutscenes, save/load (a snapshot of the script VM), quick save, skip and auto mode. Native launchers (library of games, play/stop) exist for every platform.
+> OpenMware is still under active development. Not every route has been played through to completion, so missing native stubs or minor visual/script glitches may still occur.
 
-Known gaps:
+## Platforms
 
-* Large parts of the story have not been played through; expect missing natives and glitches.
-* Only Windows (Direct3D 12) and macOS (Metal) are regularly run on real hardware. The Vulkan shaders and the Linux, Android and iOS builds compile in CI but are only lightly tested at runtime.
+| Platform | GPU Backend | Launcher |
+| --- | --- | --- |
+| Windows | Direct3D 12 (Vulkan fallback) | Qt |
+| macOS (Retina) | Metal | SwiftUI |
+| Linux | Vulkan | Qt |
+| Android | Vulkan | Jetpack Compose |
+| iOS | Metal | SwiftUI |
+
+Windows (Direct3D 12) and macOS (Metal) are regularly tested on real hardware. Linux, Android, and iOS build in CI (and Android/iOS run in-process via `libmware`) with lighter runtime testing.
 
 ## Features
 
-* NPK3 archive reader (AES-256 + zstd), Squirrel 2.2.4 VM (32/64-bit bytecode) with the game's native API reimplemented
-* SDL3 GPU renderer (Vulkan, Direct3D 12, Metal) with HLSL shaders shipped pre-compiled as SPIR-V, DXIL and MSL
-* Text layout and markup, bezier paths, blur/colour/warp effects, WMV3/VC-1 video via a minimal FFmpeg
-* Byte-budgeted caches for textures and decoded sound; story-triggered exits resume on the next manual launch
-* Startup log banner reporting the engine version, platform/GPU backend, resolution and dependency versions (SDL, FFmpeg, FreeType, zstd, zlib, Squirrel)
+* **Archives & scripting**: NPK2 (zlib/DEFLATE) and NPK3 (AES-256 + zstd) readers; Squirrel 2.2.4 VM supporting both 32-bit and 64-bit bytecode with reimplemented game natives (including legacy N1/NPS script APIs).
+* **Rendering**: SDL3 GPU renderer (Direct3D 12, Metal, Vulkan) with HLSL shaders pre-compiled to DXIL, MSL, and SPIR-V; masks, pivot/transform hierarchies, bezier paths, blend modes, and blur/colour/warp effects; Retina rendering on macOS.
+* **Text & media**: FreeType font metrics and outline rasterization (with host CJK fallback when a game ships no font), rich text markup, and FFmpeg for audio/video (WMV3/VC-1), image decoding, and PNG output.
+* **Gameplay & diagnostics**: VM-snapshot save/load, quick save, skip/auto mode, story-triggered exit/resume, byte-budgeted texture and audio caches, per-game run logs, and a startup diagnostic banner:
+  ```text
+  OpenMware 0.3.1 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.14.3 | zstd 1.5.7 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
+  ```
 
 ## Building
 
-CMake builds SDL3, zstd, FreeType and FFmpeg from pinned source archives. Apple and Android builds use system zlib. Other platforms build zlib-ng from source.
+CMake fetches and builds pinned source versions of SDL3, zstd, FreeType, and FFmpeg. Apple and Android use system zlib; other platforms build `zlib-ng` from source.
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-See [docs/building.md](docs/building.md) for per-platform notes (MSYS2 for FFmpeg on Windows, Android NDK, Xcode) and for regenerating the shaders.
+See [docs/building.md](docs/building.md) for platform-specific setup (Windows MSYS2 for FFmpeg, Android NDK, Xcode) and shader regeneration. Versioned app packages are produced by the scripts under `scripts/` and `.github/workflows/build.yml`.
 
 ## Running
 
-```powershell
-OpenMware.exe "D:\Games\<game folder>" --keys keys.txt
+Start the native **OpenMware** launcher for your platform, add a game folder and its keys file once, and press Play.
+
+You can also invoke the command-line player (`openmware-player`) directly:
+
+```bash
+openmware-player "/path/to/game" --keys keys.local.txt --data-dir ./data
 ```
 
-See [docs/running.md](docs/running.md) and, for phones, [docs/mobile.md](docs/mobile.md).
+See [docs/running.md](docs/running.md), [docs/launchers.md](docs/launchers.md), and [docs/mobile.md](docs/mobile.md) for details.
 
-## Repository layout
+## Repository Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/`, `apps/` | engine libraries and the `openmware-player` executable |
-| `third_party/squirrel2` | Squirrel 2.2.4 fork |
+| `src/` | Core engine libraries (`archive`, `game`, `render`, `audio`, `video`, `script`, `api`) |
+| `apps/` | `openmware-player` CLI executable and developer test apps (`scriptrun`, `gpu_demo`) |
+| `include/mware/` | `libmware` C API used by the launchers |
+| `launcher/` | Native launchers: Qt (Windows, Linux), SwiftUI (macOS, iOS), Jetpack Compose (Android) |
 | `shaders/` | HLSL sources and pre-compiled `prebuilt/{spv,dxil,msl}` |
-| `include/mware/` | libmware C API for the launchers |
-| `launcher/` | native launchers: Qt (Windows, Linux), SwiftUI (macOS, iOS) and Jetpack Compose (Android), see [docs/launchers.md](docs/launchers.md) |
-| `tools/`, `scripts/` | developer tools (archive extractor, script disassembler, reverse-engineering helpers) |
-| `docs/` | engine, format and script notes |
-| `.github/workflows` | CI for Windows, Linux, macOS, Android, iOS |
+| `third_party/squirrel2` | Squirrel 2.2.4 fork with selectable 32/64-bit bytecode ABI |
+| `cmake/` | Dependency definitions (`SDL3`, `zstd`, `zlib`, `FreeType`, `FFmpeg`) and shader build rules |
+| `tools/`, `scripts/` | Archive extractor (`npktool`), script disassembler (`nutdis`), packaging, and RE helpers |
+| `docs/` | Build, format, rendering, script, and debugging notes |
+| `.github/workflows/` | CI builds for Windows, Linux, macOS, Android, and iOS |
 
 ## Legal
 
 OpenMware is an independent project, not affiliated with or endorsed by the original developers or publishers. Do not use it with data you do not own.
 
-The source code is licensed under the **GNU General Public License v3.0 or later**, see [LICENSE](LICENSE). Third-party components keep their own licences (SDL3: zlib, Squirrel: MIT, FFmpeg and Qt: LGPL as shared libraries, ...), see [docs/third-party.md](docs/third-party.md). The licence covers only this repository: the game's data, scripts, art and sound belong to their rights holders and are not included.
+Source code is licensed under **GPL-3.0-or-later** ([LICENSE](LICENSE)). Third-party dependencies keep their own licenses — see [docs/third-party.md](docs/third-party.md). The license covers only this repository and excludes all game data, scripts, art, and audio.
