@@ -116,15 +116,31 @@ SDL_GPUTexture* GpuContext::create_texture_rgba8(int w, int h, const void* pixel
 	ti.layer_count_or_depth = 1;
 	ti.num_levels = 1;
 	SDL_GPUTexture* tex = SDL_CreateGPUTexture(device, &ti);
-	if (!tex || !pixels) return tex;
+	if (tex && pixels && !upload_texture_rgba8(tex, w, h, pixels)) {
+		SDL_ReleaseGPUTexture(device, tex);
+		return nullptr;
+	}
+	return tex;
+}
 
+bool GpuContext::upload_texture_rgba8(SDL_GPUTexture* tex, int w, int h, const void* pixels) {
+	if (w <= 0 || h <= 0 || static_cast<uint64_t>(w) * h > UINT32_MAX / 4) return false;
 	const Uint32 bytes = static_cast<Uint32>(w) * h * 4;
 	SDL_GPUTransferBufferCreateInfo tb{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, bytes, 0};
 	SDL_GPUTransferBuffer* tbuf = SDL_CreateGPUTransferBuffer(device, &tb);
+	if (!tbuf) return false;
 	void* map = SDL_MapGPUTransferBuffer(device, tbuf, false);
+	if (!map) {
+		SDL_ReleaseGPUTransferBuffer(device, tbuf);
+		return false;
+	}
 	SDL_memcpy(map, pixels, bytes);
 	SDL_UnmapGPUTransferBuffer(device, tbuf);
 	SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);
+	if (!cmd) {
+		SDL_ReleaseGPUTransferBuffer(device, tbuf);
+		return false;
+	}
 	SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cmd);
 	SDL_GPUTextureTransferInfo src{tbuf, 0, 0, 0};
 	SDL_GPUTextureRegion dst{};
@@ -132,11 +148,11 @@ SDL_GPUTexture* GpuContext::create_texture_rgba8(int w, int h, const void* pixel
 	dst.w = static_cast<Uint32>(w);
 	dst.h = static_cast<Uint32>(h);
 	dst.d = 1;
-	SDL_UploadToGPUTexture(cp, &src, &dst, false);
+	SDL_UploadToGPUTexture(cp, &src, &dst, true);
 	SDL_EndGPUCopyPass(cp);
-	SDL_SubmitGPUCommandBuffer(cmd);
+	const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
 	SDL_ReleaseGPUTransferBuffer(device, tbuf);
-	return tex;
+	return submitted;
 }
 
 } // namespace omw

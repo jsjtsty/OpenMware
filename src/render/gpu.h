@@ -26,6 +26,8 @@ struct GpuContext {
 	SDL_GPUShader* load_shader(const std::string& name, SDL_GPUShaderStage stage, Uint32 samplers, Uint32 uniform_buffers);
 	// Creates an RGBA8 texture (sampler usage) and uploads tightly packed pixels.
 	SDL_GPUTexture* create_texture_rgba8(int w, int h, const void* pixels, bool render_target = false);
+	// Replace a complete image. SDL cycles the backing storage if a draw still references it.
+	bool upload_texture_rgba8(SDL_GPUTexture* tex, int w, int h, const void* pixels);
 };
 
 } // namespace omw

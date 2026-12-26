@@ -121,7 +121,8 @@ bool Renderer2D::init(GpuContext& gpu, const GameFiles& files, std::string* erro
 	white_.w = white_.h = 1;
 	const std::vector<uint8_t> ramp(256 * 4, 255);
 	rule_ = create_dynamic_texture(256, 1, ramp.data());
-	return frame_ && scratch_.begin()->second.mask && sampler_linear_ && white_.gpu && rule_;
+	rule_valid_ = false;
+	return frame_ && scratch_.begin()->second.mask && sampler_linear_ && white_.gpu && rule_ && rule_->gpu;
 }
 
 Renderer2D::Scratch& Renderer2D::scratch(int w, int h) {
@@ -252,8 +253,11 @@ Texture* Renderer2D::create_dynamic_texture(int w, int h, const uint8_t* rgba) {
 
 void Renderer2D::replace_dynamic_texture(Texture* t, int w, int h, const uint8_t* rgba) {
 	++texture_revision_;
+	if (t->gpu && w == t->w && h == t->h && rgba && gpu_->upload_texture_rgba8(t->gpu, w, h, rgba)) return;
+	auto* replacement = gpu_->create_texture_rgba8(w, h, rgba);
+	if (!replacement) return;
 	if (t->gpu) SDL_ReleaseGPUTexture(gpu_->device, t->gpu);
-	t->gpu = gpu_->create_texture_rgba8(w, h, rgba);
+	t->gpu = replacement;
 	t->w = w;
 	t->h = h;
 }
@@ -385,6 +389,7 @@ void Renderer2D::ensure_vertex_buffer(size_t bytes) {
 
 // The transition rule ramp (what psUpdateTransitionRule renders): alpha as a function of the transition image value.
 Texture* Renderer2D::make_rule_texture(float now, float rate) {
+	if (rule_valid_ && now == rule_now_ && rate == rule_rate_) return rule_;
 	uint8_t px[256 * 4];
 	for (int i = 0; i < 256; i++) {
 		const float x = static_cast<float>(i) / 255.f;
@@ -401,7 +406,10 @@ Texture* Renderer2D::make_rule_texture(float now, float rate) {
 		px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = b;
 		px[i * 4 + 3] = 255;
 	}
-	replace_dynamic_texture(rule_, 256, 1, px);
+	// The ramp is internal to drawing. Its inputs already participate in frame equality.
+	rule_valid_ = rule_->gpu && gpu_->upload_texture_rgba8(rule_->gpu, 256, 1, px);
+	rule_now_ = now;
+	rule_rate_ = rate;
 	return rule_;
 }
 

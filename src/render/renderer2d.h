@@ -87,6 +87,8 @@ private:
 	std::vector<Texture*> temps_;                      // temporary textures of the effect chains, by slot
 	SDL_GPUGraphicsPipeline* fx_pipes_[3] = {};        // [0] colour, [1] blur, [2] warp
 	Texture* rule_ = nullptr;         // transition rule ramp
+	bool rule_valid_ = false;
+	float rule_now_ = 0, rule_rate_ = 0;
 	SDL_GPUBuffer* vbuf_ = nullptr;
 	SDL_GPUTransferBuffer* vtransfer_ = nullptr;
 	size_t vcapacity_ = 0;
