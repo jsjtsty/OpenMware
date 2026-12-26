@@ -1,7 +1,7 @@
 name: Build
 
-# Builds the engine and the launchers for every platform (no game data is involved or shipped). All third-party code (SDL3,
-# zstd, zlib-ng, FreeType, FFmpeg) is fetched as source and compiled by CMake, see cmake/Dependencies.cmake and cmake/FFmpeg.cmake;
+# Builds the engine and the launchers for every platform (no game data is involved or shipped). Bundled code (SDL3,
+# zstd, zlib-ng outside Apple/Android, FreeType, FFmpeg) is fetched as source and compiled by CMake, see cmake/Dependencies.cmake and cmake/FFmpeg.cmake;
 # the shaders are the checked-in ones under shaders/prebuilt. The scripts do the real work, so every step can be run locally:
 #   windows  OpenMware.exe (Qt launcher) + openmware-player.exe; Vulkan + Direct3D 12   build: cmake -DOMW_BUILD_LAUNCHER=ON
 #   linux    openmware (Qt launcher) + openmware-player, Vulkan, tar.gz                  build: cmake + scripts/linux/package.sh
@@ -150,9 +150,9 @@ jobs:
       - name: Build tools
         run: brew install ninja xcodegen
 
-      # Xcode 26 ships the Metal compiler as a separate download; without it the MSL source is shipped instead of .metallib.
+      # Apple packages require a compiled shaders.metallib.
       - name: Metal toolchain
-        run: xcodebuild -downloadComponent MetalToolchain || true
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Engine tests
         run: |
@@ -247,7 +247,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Metal toolchain
-        run: xcodebuild -downloadComponent MetalToolchain || true
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Launcher app (unsigned)
         run: bash scripts/apple/build.sh ios

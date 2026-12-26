@@ -32,7 +32,7 @@ cp "$sdl_lib" "$app/main/jniLibs/arm64-v8a/libSDL3.so"
 # FFmpeg (LGPL) stays dynamic: libavcodec.so etc.
 cp "$build"/ffmpeg-install/lib/lib*.so "$app/main/jniLibs/arm64-v8a/"
 cp "$build"/ffmpeg-install/licenses/* "$app/main/assets/licenses/"
-cp "$build"/licenses/* "$app/main/assets/licenses/"
+cp "$build/licenses/FreeType-FTL.txt" "$app/main/assets/licenses/"
 cp "$root/docs/third-party.md" "$app/main/assets/licenses/THIRD-PARTY.md"
 cp "$root"/shaders/prebuilt/spv/* "$app/main/assets/shaders/"
 echo "Android project ready: gradle -p launcher/android assembleDebug"

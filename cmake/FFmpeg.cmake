@@ -148,20 +148,40 @@ endif()
 
 omw_msys_path(_ff_prefix_sh "${_omw_ff_prefix}")
 
-# Stage the static compatibility library where FFmpeg's -lz probe will find it first.
-# FFmpeg probes z.lib first on MSVC, while zlib-ng builds zlibstatic.lib.
+# Apple and Android use the toolchain's zlib through FFmpeg's --enable-zlib
+# probe. Keep the build directory distinct from old static zlib-ng builds.
+set(_ff_zlib_id "system")
+set(_ff_zlib_deps "")
+set(_ff_zlib_archive "")
+set(_ff_stage_zlib "")
+if(TARGET zlib-ng)
+	set(_ff_zlib_id "zlib-ng-${OMW_ZLIB_NG_VERSION};${zlib_BINARY_DIR}")
+	set(_ff_zlib_deps DEPENDS zlib-ng)
+	set(_ff_zlib_archive "$<TARGET_FILE:zlib-ng>")
+endif()
 string(SHA256 _ff_config_hash
-	"${_ff_args};${_ff_pre};${_ff_env};${_ff_platform_flags};${OMW_ZLIB_NG_VERSION};${zlib_BINARY_DIR}")
+	"${_ff_args};${_ff_pre};${_ff_env};${_ff_platform_flags};${_ff_zlib_id}")
 string(SUBSTRING "${_ff_config_hash}" 0 12 _ff_config_id)
 set(_ff_build_dir "${CMAKE_BINARY_DIR}/ffmpeg-build-${OMW_FFMPEG_VERSION}-${_ff_config_id}")
 omw_msys_path(_ff_build_sh "${_ff_build_dir}")
-if(MSVC)
-	set(_ff_zlib_name "z.lib")
-else()
-	set(_ff_zlib_name "${CMAKE_STATIC_LIBRARY_PREFIX}z${CMAKE_STATIC_LIBRARY_SUFFIX}")
+if(TARGET zlib-ng)
+	# FFmpeg probes z.lib first on MSVC, while zlib-ng builds zlibstatic.lib.
+	if(MSVC)
+		set(_ff_zlib_name "z.lib")
+	else()
+		set(_ff_zlib_name "${CMAKE_STATIC_LIBRARY_PREFIX}z${CMAKE_STATIC_LIBRARY_SUFFIX}")
+	endif()
+	list(APPEND _ff_args "--extra-cflags=${_ff_platform_flags} -I${zlib_BINARY_DIR}"
+		"--extra-ldflags=${_ff_platform_flags} -L${_ff_build_dir}/zlib-ng")
+	set(_ff_stage_zlib "mkdir -p zlib-ng
+archive=\"\$2\"
+if ! cmp -s \"\$archive\" 'zlib-ng/${_ff_zlib_name}'; then
+  if [ -f config.h ]; then make clean ${_ff_make_vars}; fi
+  cp \"\$archive\" 'zlib-ng/${_ff_zlib_name}'
+fi")
+elseif(_ff_platform_flags)
+	list(APPEND _ff_args "--extra-cflags=${_ff_platform_flags}" "--extra-ldflags=${_ff_platform_flags}")
 endif()
-list(APPEND _ff_args "--extra-cflags=${_ff_platform_flags} -I${zlib_BINARY_DIR}"
-	"--extra-ldflags=${_ff_platform_flags} -L${_ff_build_dir}/zlib-ng")
 set(_ff_quoted "")
 foreach(_a IN LISTS _ff_args)
 	if(WIN32 AND _a MATCHES "^--prefix=(.*)$")
@@ -177,16 +197,7 @@ file(GENERATE OUTPUT "${_ff_script}" CONTENT
 "set -e
 ${_ff_pre}
 cd '${_ff_build_sh}'
-mkdir -p zlib-ng
-archive=\"\$2\"
-# CMake's Xcode generator can pass the platform suffix as a literal in TARGET_FILE.
-if [ -n \"\${EFFECTIVE_PLATFORM_NAME:-}\" ]; then
-  archive=\"\${archive/'\${EFFECTIVE_PLATFORM_NAME}'/\$EFFECTIVE_PLATFORM_NAME}\"
-fi
-if ! cmp -s \"\$archive\" 'zlib-ng/${_ff_zlib_name}'; then
-  if [ -f config.h ]; then make clean ${_ff_make_vars}; fi
-  cp \"\$archive\" 'zlib-ng/${_ff_zlib_name}'
-fi
+${_ff_stage_zlib}
 if [ ! -f config.h ]; then
   \"\$1/configure\"${_ff_quoted} || { echo '--- ffbuild/config.log (tail) ---'; tail -n 80 ffbuild/config.log; echo 'PATH='\"\$PATH\"; exit 1; }
 fi
@@ -237,12 +248,12 @@ ExternalProject_Add(ffmpeg_ext
 	SOURCE_DIR "${_ff_src_dir}"
 	BINARY_DIR "${_ff_build_dir}"
 	CONFIGURE_COMMAND ""
-	DEPENDS zlib-ng
-	BUILD_COMMAND ${CMAKE_COMMAND} -E env ${_ff_env} "${_omw_sh}" ${_omw_sh_args} "${_ff_script_sh}" "${_ff_src_sh}" $<TARGET_FILE:zlib-ng>
+	${_ff_zlib_deps}
+	BUILD_COMMAND ${CMAKE_COMMAND} -E env ${_ff_env} "${_omw_sh}" ${_omw_sh_args} "${_ff_script_sh}" "${_ff_src_sh}" ${_ff_zlib_archive}
 	INSTALL_COMMAND ""
 	BUILD_BYPRODUCTS ${_ff_byproducts}
 	USES_TERMINAL_BUILD TRUE)
-ExternalProject_Add_StepDependencies(ffmpeg_ext build "${_ff_script}" "$<TARGET_FILE:zlib-ng>")
+ExternalProject_Add_StepDependencies(ffmpeg_ext build "${_ff_script}" ${_ff_zlib_archive})
 
 target_include_directories(omw_ffmpeg INTERFACE "${_omw_ff_prefix}/include")
 add_dependencies(omw_ffmpeg ffmpeg_ext)

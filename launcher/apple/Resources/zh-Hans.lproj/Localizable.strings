@@ -76,7 +76,7 @@
 "about_version" = "引擎版本 %@";
 "about_body" = "OpenMware 是开源游戏引擎，可运行受支持视觉小说的原始数据，本身不包含任何游戏数据。请仅与您合法持有的游戏配合使用。";
 "about_licenses" = "开源许可";
-"about_licenses_body" = "SDL3（zlib）、zstd（BSD）、zlib-ng（zlib）、FreeType（FTL）和 Squirrel（MIT）。";
+"about_licenses_body" = "SDL3（zlib）、zstd（BSD）、系统 zlib、FreeType（FTL）和 Squirrel（MIT）。";
 "about_ffmpeg" = "FFmpeg（LGPL 2.1 或更高版本）以独立动态库的形式随应用提供，位于应用的 Frameworks 文件夹，可替换为您自行编译的版本。许可证文本位于应用的 Resources/licenses 文件夹。";
 
 /* iOS: games are folders put into the app's Documents folder with the Files app */

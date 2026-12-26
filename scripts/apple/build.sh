@@ -16,6 +16,16 @@ stage="$apple/Staging/$platform"
 derived="$root/build/apple-$platform-xcode"
 dist="$root/dist"
 
+# Release packages require compiled shaders. An old library may still be
+# present if a previous CMake configuration fell back to MSL sources.
+case "$platform" in
+  macos) sdk=macosx ;;
+  ios) sdk=iphoneos ;;
+  *) echo "unknown platform $platform" >&2; exit 2 ;;
+esac
+xcrun --sdk "$sdk" metal --version >/dev/null
+xcrun --sdk "$sdk" --find metallib >/dev/null
+
 case "$platform" in
   macos)
     cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -31,7 +41,6 @@ case "$platform" in
       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
     framework="$build/Release-iphoneos/mware.framework"
     ;;
-  *) echo "unknown platform $platform" >&2; exit 2 ;;
 esac
 
 rm -rf "$stage"
@@ -39,9 +48,9 @@ mkdir -p "$stage/ffmpeg" "$stage/player" "$stage/shaders" "$stage/licenses"
 cp -R "$framework" "$stage/mware.framework"
 # FFmpeg's dylibs, by the names they are loaded under (libavcodec.63.dylib, not the unversioned or fully versioned links).
 find -E "$build/ffmpeg-install/lib" -maxdepth 1 -regex '.*/lib[a-z]+\.[0-9]+\.dylib' -exec cp -L {} "$stage/ffmpeg/" \;
-cp -R "$build/shaders/." "$stage/shaders/"
+cp "$build/shaders/shaders.metallib" "$stage/shaders/"
 cp "$build"/ffmpeg-install/licenses/* "$stage/licenses/"
-cp "$build"/licenses/* "$stage/licenses/"
+cp "$build/licenses/FreeType-FTL.txt" "$stage/licenses/"
 cp "$root/docs/third-party.md" "$stage/licenses/THIRD-PARTY.md"
 if [ "$platform" = macos ]; then cp "$build/openmware-player" "$stage/player/"; fi
 
@@ -58,7 +67,7 @@ if [ "$platform" = macos ]; then
   package="$dist/OpenMware-$version-macos-arm64.zip"
   codesign --force --deep --sign - "$app"
   mkdir -p "$dist"
-  ditto -c -k --keepParent "$app" "$package"
+  ditto -c -k --norsrc --noextattr --keepParent "$app" "$package"
 else
   xcodebuild -project "$apple/OpenMware.xcodeproj" -scheme OpenMware-iOS -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$derived" \

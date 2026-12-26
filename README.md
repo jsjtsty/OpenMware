@@ -26,7 +26,7 @@ Known gaps:
 
 ## Building
 
-CMake builds SDL3, zstd, zlib-ng, FreeType and FFmpeg from pinned source archives.
+CMake builds SDL3, zstd, FreeType and FFmpeg from pinned source archives. Apple and Android builds use system zlib. Other platforms build zlib-ng from source.
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

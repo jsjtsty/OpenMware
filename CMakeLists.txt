@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenMware VERSION 0.3.0 LANGUAGES CXX)
+project(OpenMware VERSION 0.3.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,7 +15,7 @@ endif()
 option(OMW_BUILD_TOOLS "Build the developer tools" ${_omw_tools_default})
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
-include(cmake/Dependencies.cmake) # SDL3, zstd, zlib-ng, FreeType, FFmpeg
+include(cmake/Dependencies.cmake) # SDL3, zstd, zlib, FreeType, FFmpeg
 
 # Squirrel 2.2.4 fork (32/64-bit bytecode ABI selectable at runtime via sq_open_ex).
 add_subdirectory(third_party/squirrel2 EXCLUDE_FROM_ALL)

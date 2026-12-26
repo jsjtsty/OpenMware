@@ -47,26 +47,35 @@ FetchContent_Declare(zstd
 	SOURCE_SUBDIR build/cmake
 	EXCLUDE_FROM_ALL)
 
-# --- zlib-ng: raw DEFLATE (NPK2), PNG (FFmpeg) and compressed fonts (FreeType) --------------------
-set(OMW_ZLIB_NG_VERSION 2.3.3)
-FetchContent_Declare(ZLIB
-	URL https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/refs/tags/${OMW_ZLIB_NG_VERSION}
-	URL_HASH SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
-	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-	EXCLUDE_FROM_ALL
-	OVERRIDE_FIND_PACKAGE)
+# --- zlib: raw DEFLATE (NPK2), PNG (FFmpeg) and compressed fonts (FreeType) -----------------------
+if(APPLE OR ANDROID)
+	# Use the target SDK/NDK for both omw_archive and FreeType.
+	set(ZLIB_USE_STATIC_LIBS OFF)
+	find_package(ZLIB REQUIRED MODULE)
+	# An incremental build may still have the previous bundled license.
+	file(REMOVE "${CMAKE_BINARY_DIR}/licenses/zlib-ng-LICENSE.md")
+else()
+	set(OMW_ZLIB_NG_VERSION 2.3.3)
+	FetchContent_Declare(ZLIB
+		URL https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/refs/tags/${OMW_ZLIB_NG_VERSION}
+		URL_HASH SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
+		DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+		EXCLUDE_FROM_ALL
+		OVERRIDE_FIND_PACKAGE)
 
-function(omw_add_zlib_ng)
-	set(ZLIB_COMPAT ON)
-	set(BUILD_TESTING OFF)
-	FetchContent_MakeAvailable(ZLIB)
-endfunction()
-omw_add_zlib_ng()
-FetchContent_GetProperties(ZLIB)
-add_library(ZLIB::ZLIB ALIAS zlib-ng)
-configure_file("${zlib_SOURCE_DIR}/LICENSE.md" "${CMAKE_BINARY_DIR}/licenses/zlib-ng-LICENSE.md" COPYONLY)
+	function(omw_add_zlib_ng)
+		set(ZLIB_COMPAT ON)
+		set(BUILD_TESTING OFF)
+		FetchContent_MakeAvailable(ZLIB)
+	endfunction()
+	omw_add_zlib_ng()
+	FetchContent_GetProperties(ZLIB)
+	add_library(ZLIB::ZLIB ALIAS zlib-ng)
+	configure_file("${zlib_SOURCE_DIR}/LICENSE.md" "${CMAKE_BINARY_DIR}/licenses/zlib-ng-LICENSE.md" COPYONLY)
+endif()
 
 # --- FreeType: font metrics and outline rasterization for the script text API ----------------------
+set(FT_DISABLE_ZLIB OFF CACHE BOOL "" FORCE)
 foreach(_opt FT_DISABLE_BZIP2 FT_DISABLE_PNG FT_DISABLE_HARFBUZZ FT_DISABLE_BROTLI)
 	set(${_opt} ON CACHE BOOL "" FORCE)
 endforeach()
