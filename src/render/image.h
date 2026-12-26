@@ -2,7 +2,7 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
+#include <filesystem>
 #include <vector>
 
 namespace omw {
@@ -14,7 +14,7 @@ struct Image {
 
 bool decode_image(const std::vector<uint8_t>& file, Image& out);
 
-// Writes straight RGBA8 pixels to a UTF-8 path. Pitch is the source row stride in bytes.
-bool save_rgba_png(const std::string& path, const void* pixels, int width, int height, int pitch);
+// Writes straight RGBA8 pixels to a filesystem path. Pitch is the source row stride in bytes.
+bool save_rgba_png(const std::filesystem::path& path, const void* pixels, int width, int height, int pitch);
 
 } // namespace omw

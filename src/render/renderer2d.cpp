@@ -5,6 +5,7 @@
 
 #include "render/blend.h"
 #include "render/image.h"
+#include "util/utf8_path.h"
 
 #include <algorithm>
 #include <cmath>
@@ -276,12 +277,12 @@ void fix_skip_frame_edge(const std::string& key, Image& img) {
 	}
 }
 
-bool read_disk_file(const std::string& path, std::vector<uint8_t>& out, long long* stamp) {
+bool read_disk_file(const std::filesystem::path& path, std::vector<uint8_t>& out, long long* stamp) {
 	std::error_code ec;
-	const auto t = std::filesystem::last_write_time(std::filesystem::u8path(path), ec);
+	const auto t = std::filesystem::last_write_time(path, ec);
 	if (ec) return false;
 	if (stamp) *stamp = static_cast<long long>(t.time_since_epoch().count());
-	std::ifstream f(std::filesystem::u8path(path), std::ios::binary);
+	std::ifstream f(path, std::ios::binary);
 	if (!f) return false;
 	out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 	return !out.empty();
@@ -296,13 +297,13 @@ std::shared_ptr<Texture> Renderer2D::texture(const std::string& path) {
 	}
 	// "file:///dir/name": a picture on disk (save-file thumbnails), reloaded in place when the file changes.
 	const bool on_disk = key.rfind("file:///", 0) == 0;
-	const std::string disk_path = on_disk ? path.substr(8) : std::string();
+	const std::filesystem::path disk_path = on_disk ? path_from_utf8(path.substr(8)) : std::filesystem::path();
 	if (!on_disk && missing_.count(key)) return nullptr;
 	std::shared_ptr<Texture> tex = textures_.find(key);
 	if (tex && tex->gpu) {
 		if (!on_disk) return tex;
 		std::error_code ec;
-		const auto t = std::filesystem::last_write_time(std::filesystem::u8path(disk_path), ec);
+		const auto t = std::filesystem::last_write_time(disk_path, ec);
 		if (!ec && static_cast<long long>(t.time_since_epoch().count()) == disk_stamp_[key]) return tex;
 	}
 	std::vector<uint8_t> file;
@@ -716,7 +717,7 @@ bool Renderer2D::render_frame(const DrawList& list) {
 	return true;
 }
 
-bool Renderer2D::save_frame_png(const DrawList& list, const std::string& path) {
+bool Renderer2D::save_frame_png(const DrawList& list, const std::filesystem::path& path) {
 	SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device);
 	draw_passes(cmd, list);
 	const Uint32 fw = Stage::kWidth * ss_, fh = Stage::kHeight * ss_;
@@ -742,7 +743,7 @@ bool Renderer2D::save_frame_png(const DrawList& list, const std::string& path) {
 	return ok;
 }
 
-bool Renderer2D::save_last_frame_png(int w, int h, const std::string& path) {
+bool Renderer2D::save_last_frame_png(int w, int h, const std::filesystem::path& path) {
 	Texture t;
 	t.gpu = frame_;
 	t.w = Stage::kWidth * ss_;
@@ -750,7 +751,7 @@ bool Renderer2D::save_last_frame_png(int w, int h, const std::string& path) {
 	return save_texture_png(&t, w, h, path);
 }
 
-bool Renderer2D::save_texture_png(Texture* t, int w, int h, const std::string& path) {
+bool Renderer2D::save_texture_png(Texture* t, int w, int h, const std::filesystem::path& path) {
 	if (!t || !t->gpu || w <= 0 || h <= 0) return false;
 	SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device);
 	const Uint32 bytes = static_cast<Uint32>(t->w) * t->h * 4;

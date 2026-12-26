@@ -2,6 +2,7 @@
 
 #include "api/session.h"
 #include "game/game_files.h"
+#include "util/utf8_path.h"
 
 #define SDL_MAIN_HANDLED // the host application owns the entry point; only SDL_SetMainReady is wanted from SDL_main.h
 #include <SDL3/SDL.h>
@@ -14,7 +15,7 @@
 namespace {
 
 std::filesystem::path utf8_path(const char* s) {
-	return s ? std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(s))) : std::filesystem::path();
+	return s ? omw::path_from_utf8(s) : std::filesystem::path();
 }
 
 void copy_message(char* dst, size_t size, const std::string& text) {

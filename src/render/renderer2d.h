@@ -8,6 +8,7 @@
 #include "render/text_raster.h"
 #include "util/shared_cache.h"
 
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -43,11 +44,11 @@ public:
 	// Renders the draw list and presents. Returns false when the window is minimised (no frame was produced).
 	bool render_frame(const DrawList& list);
 	// Renders only into the offscreen game frame and saves it as PNG (for tests/screenshots).
-	bool save_frame_png(const DrawList& list, const std::string& path);
+	bool save_frame_png(const DrawList& list, const std::filesystem::path& path);
 	// Reads a texture back, scales it to w x h and saves it as PNG (save-file thumbnails).
-	bool save_texture_png(Texture* t, int w, int h, const std::string& path);
+	bool save_texture_png(Texture* t, int w, int h, const std::filesystem::path& path);
 	// Saves the game frame that was rendered last, scaled to w x h (thumbnails of the older engine).
-	bool save_last_frame_png(int w, int h, const std::string& path);
+	bool save_last_frame_png(int w, int h, const std::filesystem::path& path);
 
 private:
 	struct Vertex {

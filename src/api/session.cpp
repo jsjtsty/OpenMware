@@ -8,6 +8,7 @@
 #include "render/gpu.h"
 #include "render/renderer2d.h"
 #include "script/host.h"
+#include "util/utf8_path.h"
 
 #include <SDL3/SDL.h>
 #include <ft2build.h>
@@ -383,7 +384,7 @@ bool Session::tick(bool wait_when_idle) {
 		for (const DrawItem& d : p.items)
 			if (d.snap == DrawItem::Snap::Capture && d.texture && d.texture->copies == 0) present = true;
 	for (const auto& [f, path] : opt.shots_at)
-		if (f == frame) renderer.save_frame_png(items, path);
+		if (f == frame) renderer.save_frame_png(items, path_from_utf8(path));
 	const bool last = opt.frames >= 0 && frame == opt.frames - 1;
 	if (last && !opt.shot.empty()) {
 		if (opt.trace) {
@@ -392,7 +393,7 @@ bool Session::tick(bool wait_when_idle) {
 				std::printf("  pass op=%d target=%d temp=%d in=%d %dx%d items=%zu\n", static_cast<int>(p.op), p.target ? 1 : 0, p.temp_target, p.in_temp,
 							p.w, p.h, p.items.size());
 		}
-		renderer.save_frame_png(items, opt.shot);
+		renderer.save_frame_png(items, path_from_utf8(opt.shot));
 		std::printf("saved %s (%zu quads, %zu sprites)\n", opt.shot.c_str(), items.empty() ? size_t(0) : items.back().items.size(), stage.size());
 	} else if ((render_all || (opt.shot.empty() && opt.shots_at.empty())) && present) {
 		renderer.render_frame(items);

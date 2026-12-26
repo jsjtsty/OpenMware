@@ -1,8 +1,11 @@
 // Small helpers for writing native Squirrel bindings.
 #pragma once
 
+#include "util/utf8_path.h"
+
 #include <squirrel.h>
 
+#include <filesystem>
 #include <string>
 
 namespace omw::sqb {
@@ -32,10 +35,10 @@ inline std::string arg_string(HSQUIRRELVM v, SQInteger idx) {
 }
 
 // A path argument: the older engine's scripts write absolute paths as "file:///" + path.
-inline std::string arg_path(HSQUIRRELVM v, SQInteger idx) {
+inline std::filesystem::path arg_path(HSQUIRRELVM v, SQInteger idx) {
 	std::string s = arg_string(v, idx);
 	if (s.compare(0, 8, "file:///") == 0) s.erase(0, 8);
-	return s;
+	return path_from_utf8(s);
 }
 
 // Native object attached to the instance at stack index 1 (the `this` of a method / constructor).

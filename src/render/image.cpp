@@ -61,7 +61,7 @@ bool decode_image(const std::vector<uint8_t>& file, Image& out) {
 	return true;
 }
 
-bool save_rgba_png(const std::string& path, const void* pixels, int width, int height, int pitch) {
+bool save_rgba_png(const std::filesystem::path& path, const void* pixels, int width, int height, int pitch) {
 	if (!pixels || width <= 0 || height <= 0 || width > std::numeric_limits<int>::max() / 4 || pitch < width * 4)
 		return SDL_SetError("Invalid RGBA source for PNG");
 
@@ -86,8 +86,8 @@ bool save_rgba_png(const std::string& path, const void* pixels, int width, int h
 		return SDL_SetError("FFmpeg could not encode PNG");
 
 	// Use the working directory for relative thumbnail paths, including on Android.
-	std::ofstream out(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
-	if (!out) return SDL_SetError("Cannot open PNG output: %s", path.c_str());
+	std::ofstream out(path, std::ios::binary);
+	if (!out) return SDL_SetError("Cannot open PNG output: %s", path.string().c_str());
 	out.write(reinterpret_cast<const char*>(packet->data), packet->size);
 	out.close();
 	return out ? true : SDL_SetError("Cannot write PNG output: %s", path.c_str());

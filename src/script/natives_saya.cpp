@@ -2,6 +2,7 @@
 #include "game/game_files.h"
 #include "script/bind.h"
 #include "script/host.h"
+#include "util/utf8_path.h"
 
 #include <algorithm>
 #include <cctype>
@@ -82,7 +83,7 @@ SQInteger ini_load(HSQUIRRELVM v) { // (file) -> 0 on success, like the other na
 	bool ok = false;
 	if (const GameFiles* gf = ScriptHost::current()->files; gf && gf->read(name, data)) ok = true;
 	if (!ok) {
-		std::ifstream in(std::filesystem::u8path(name), std::ios::binary);
+		std::ifstream in(path_from_utf8(name), std::ios::binary);
 		if (in) {
 			data.assign(std::istreambuf_iterator<char>(in), {});
 			ok = true;
@@ -296,10 +297,10 @@ SQInteger convert_n1_calc_string(HSQUIRRELVM v) {
 }
 
 SQInteger check_file_exists(HSQUIRRELVM v) { // (path) -> bool: in the game archives, else on the disk
-	const std::string name = arg_path(v, 2);
+	const std::string name = arg_string(v, 2);
 	const GameFiles* gf = ScriptHost::current()->files;
 	std::error_code ec;
-	sq_pushbool(v, (gf && gf->exists(name)) || std::filesystem::exists(std::filesystem::u8path(name), ec) ? SQTrue : SQFalse);
+	sq_pushbool(v, (gf && gf->exists(name)) || std::filesystem::exists(arg_path(v, 2), ec) ? SQTrue : SQFalse);
 	return 1;
 }
 
