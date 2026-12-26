@@ -1,0 +1,15 @@
+// getColor(-1) feeds SQMATH_GetResult_Color4 when the script records a save.
+local sprite = SQSprite("color-probe");
+sprite.createColor(1, 1, 1.0, 1.0, 1.0);
+sprite.setColor(-1, 0.5, 0.25, 1.0, 0, 0);
+sprite.setColor(2, 0.0, 1.0, 0.5, 0, 0);
+sprite.getColor(-1);
+local colors = SQMATH_GetResult_Color4();
+assert(colors.len() == 4);
+foreach (i, c in colors) {
+    assert(c.r == (i == 2 ? 0.0 : 0.5));
+    assert(c.g == (i == 2 ? 1.0 : 0.25));
+    assert(c.b == (i == 2 ? 0.5 : 1.0));
+    assert(typeof c.a == "float");
+}
+print("sprite color test passed\n");

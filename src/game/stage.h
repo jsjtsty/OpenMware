@@ -41,6 +41,7 @@ struct Sprite {
 	Anim<2> scale{1.f};
 	Anim<3> rotate{0.f};
 	Anim<1> fade{1.f};
+	float color_factor = 1.f; // script RGB to stage RGB
 	std::array<Anim<3>, 4> color; // per-corner RGB (0..255)
 	Anim<2> scroll{0.f};
 	// Shake: an offset that flips sign every `freq` ms (random: a new random offset), its amplitude going from `from` to `to` over `time`.

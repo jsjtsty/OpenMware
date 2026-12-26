@@ -22,7 +22,7 @@ Known gaps:
 * NPK3 archive reader (AES-256 + zstd), Squirrel 2.2.4 VM (32/64-bit bytecode) with the game's native API reimplemented
 * SDL3 GPU renderer (Vulkan, Direct3D 12, Metal) with HLSL shaders shipped pre-compiled as SPIR-V, DXIL and MSL
 * Text layout and markup, bezier paths, blur/colour/warp effects, WMV3/VC-1 video via a minimal FFmpeg
-* Byte-budgeted caches for textures and decoded sound; reboot-into-another-route support
+* Byte-budgeted caches for textures and decoded sound; story-triggered exits resume on the next manual launch
 
 ## Building
 

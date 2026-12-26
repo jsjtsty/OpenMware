@@ -1,4 +1,5 @@
 #include "script/host.h"
+#include "script/bind.h"
 #include "script/vm_snapshot.h"
 
 #include <sqstdmath.h>
@@ -10,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <utility>
 
 
 namespace omw {
@@ -34,10 +36,26 @@ SQInteger read_cb(SQUserPointer up, SQUserPointer buf, SQInteger size) {
 	return size;
 }
 
+// Script messages share the run log with engine traces. Terminate each call
+// without adding a blank line when the script already supplied a newline.
+void write_log_line(std::FILE* stream, std::string text) {
+	if (text.empty() || text.back() != '\n') text.push_back('\n');
+	std::fwrite(text.data(), 1, text.size(), stream);
+	std::fflush(stream);
+}
+
 void print_cb(HSQUIRRELVM, const SQChar* fmt, ...) {
 	va_list ap;
 	va_start(ap, fmt);
-	std::vfprintf(stdout, fmt, ap);
+	va_list copy;
+	va_copy(copy, ap);
+	const int size = std::vsnprintf(nullptr, 0, fmt, copy);
+	va_end(copy);
+	if (size >= 0) {
+		std::string text(static_cast<size_t>(size), '\0');
+		std::vsnprintf(text.data(), text.size() + 1, fmt, ap);
+		write_log_line(stdout, std::move(text));
+	}
 	va_end(ap);
 }
 
@@ -292,6 +310,7 @@ bool ScriptHost::import(const std::string& path, std::string* error) {
 		return false;
 	}
 	sq_pop(vm_, 1);
+	if (key == "media/script/system/sys_after_load.nut") check_select_stack_after_load_ = true;
 	return true;
 }
 
@@ -304,6 +323,21 @@ bool ScriptHost::resume_frame(std::string* error) {
 	if (SQ_FAILED(sq_wakeupvm(vm_, SQFalse, SQFalse, SQTrue, SQFalse))) {
 		if (error) *error = "error while running a frame";
 		return false;
+	}
+	// Totono's sys_after_load removes empty selection layers after closing the save UI.
+	// It can also remove the last layer. BeginSelect expects g_SelectStack[0] to exist.
+	// Wait for the script to yield so its cleanup has finished.
+	if (check_select_stack_after_load_) {
+		check_select_stack_after_load_ = false;
+		const SQInteger top = sq_gettop(vm_);
+		sq_pushroottable(vm_);
+		sq_pushstring(vm_, "g_SelectStack", -1);
+		if (SQ_SUCCEEDED(sq_rawget(vm_, -2)) && sq_gettype(vm_, -1) == OT_ARRAY && sq_getsize(vm_, -1) == 0) {
+			sq_newarray(vm_, 0);
+			sq_arrayappend(vm_, -2);
+			if (verbose) std::fprintf(stderr, "[load] restored empty selection base layer\n");
+		}
+		sq_settop(vm_, top);
 	}
 	return true;
 }
@@ -372,6 +406,10 @@ void ScriptHost::register_natives() {
 	sq_pop(vm_, 1);
 	reg("Import", native_import);
 	reg("IncludeFile", native_import);
+	reg("OMW_Log", [](HSQUIRRELVM v) -> SQInteger {
+		write_log_line(stderr, sqb::arg_string(v, 2));
+		return 0;
+	});
 }
 
 void ScriptHost::register_stubs() {

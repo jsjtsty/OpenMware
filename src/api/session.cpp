@@ -146,13 +146,12 @@ public:
 	explicit Session(const RunOptions& options) : opt(options) {}
 	~Session();
 	int start(std::string* error);
-	bool tick(bool wait_when_idle, std::string* error);
+	bool tick(bool wait_when_idle);
 	SDL_Window* window() const { return gpu.window; }
-	int result = 0;
 
 private:
 	int start_script(std::string* error);
-	bool finish_script(std::string* error);
+	bool finish_script();
 	void clear_script();
 
 	RunOptions opt;
@@ -169,7 +168,6 @@ private:
 	std::unique_ptr<ScriptHost> script;
 	InputState input;
 	DrawList items;
-	WindowConfig window_config;
 	std::string err;
 	int frame = 0;
 	int catch_up = 0;
@@ -233,7 +231,6 @@ int Session::start_script(std::string* error) {
 	host.renderer = &renderer;
 	host.audio = &audio;
 	host.files = &files;
-	host.app.window = window_config;
 #if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
 	host.app.full_screen = (SDL_GetWindowFlags(gpu.window) & SDL_WINDOW_FULLSCREEN) != 0;
 	host.app.config["FullScreen"] = host.app.full_screen;
@@ -263,15 +260,8 @@ void Session::clear_script() {
 	stage.reset();
 }
 
-bool Session::finish_script(std::string* error) {
+bool Session::finish_script() {
 	auto& host = *script;
-	if (host.app.reboot && !input.quit && (opt.frames < 0 || frame < opt.frames)) {
-		std::printf("[app] rebooting (frame %d)\n", frame);
-		window_config = host.app.window;
-		clear_script();
-		result = start_script(error);
-		return result == 0;
-	}
 	if (const char* code = std::getenv("OMW_EVAL_END")) host.debug_eval(code);
 	if (opt.trace) std::printf("audio peak %.3f\n", audio.peak());
 	std::printf("stubs called:\n");
@@ -279,8 +269,8 @@ bool Session::finish_script(std::string* error) {
 	return false;
 }
 
-bool Session::tick(bool wait_when_idle, std::string* error) {
-	if (opt.frames >= 0 && frame >= opt.frames) return finish_script(error);
+bool Session::tick(bool wait_when_idle) {
+	if (opt.frames >= 0 && frame >= opt.frames) return finish_script();
 	auto& host = *script;
 	auto& stage = *this->stage;
 	bool present = true;
@@ -333,7 +323,7 @@ bool Session::tick(bool wait_when_idle, std::string* error) {
 	stage.update_pointer(input.mouse_x, input.mouse_y);
 	if (!host.resume_frame(&err)) {
 		std::fprintf(stderr, "script error at frame %d: %s\n", frame, err.c_str());
-		return finish_script(error);
+		return finish_script();
 	}
 	stage.update(1000.f / 60.f);
 	audio.update(1000.f / 60.f);
@@ -367,7 +357,7 @@ bool Session::tick(bool wait_when_idle, std::string* error) {
 #ifndef _WIN32
 	log.flush();
 #endif
-	return (!input.quit && !host.app.closing) || finish_script(error);
+	return (!input.quit && !host.app.closing) || finish_script();
 }
 
 #if defined(SDL_PLATFORM_IOS)
@@ -380,14 +370,13 @@ struct IosSession {
 std::unique_ptr<IosSession> ios_session;
 
 void tick_ios_session(void*) {
-	std::string error;
-	if (ios_session->session.tick(false, &error)) return;
+	if (ios_session->session.tick(false)) return;
 	SDL_SetiOSAnimationCallback(ios_session->session.window(), 1, nullptr, nullptr);
 	const auto done = ios_session->completion;
 	void* context = ios_session->context;
 	ios_session.reset();
 	SDL_SetiOSEventPump(true);
-	done(context, error.empty() ? nullptr : error.c_str());
+	done(context, nullptr);
 }
 #endif
 
@@ -399,8 +388,8 @@ int run_session(const RunOptions& opt, std::string* error) {
 #endif
 	Session session(opt);
 	if (const int rc = session.start(error)) return rc;
-	while (session.tick(true, error)) {}
-	return session.result;
+	while (session.tick(true)) {}
+	return 0;
 }
 
 #if defined(SDL_PLATFORM_IOS)

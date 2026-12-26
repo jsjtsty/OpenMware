@@ -264,6 +264,18 @@ void Renderer2D::destroy_dynamic_texture(Texture* t) {
 }
 
 namespace {
+// Totono's full-screen fast-skip frames have two transparent columns over a black
+// backdrop. Extend the opaque edge before filtering, without stretching the artwork.
+void fix_skip_frame_edge(const std::string& key, Image& img) {
+	if (img.w != 1024 || img.h != 576 || !key.starts_with("media/cg/sys/skip/highskip_1024_raster_seq_")) return;
+	for (int y = 0; y < img.h; ++y) {
+		auto* edge = img.rgba.data() + (y * img.w + img.w - 3) * 4;
+		if (edge[3] != 255 || edge[7] != 0 || edge[11] != 0) continue;
+		std::memcpy(edge + 4, edge, 4);
+		std::memcpy(edge + 8, edge, 4);
+	}
+}
+
 bool read_disk_file(const std::string& path, std::vector<uint8_t>& out, long long* stamp) {
 	std::error_code ec;
 	const auto t = std::filesystem::last_write_time(std::filesystem::u8path(path), ec);
@@ -301,6 +313,7 @@ std::shared_ptr<Texture> Renderer2D::texture(const std::string& path) {
 		if (!on_disk && missing_.insert(key).second) std::fprintf(stderr, "[texture] cannot load %s\n", path.c_str());
 		return tex && tex->gpu ? tex : nullptr; // a changed file that no longer decodes keeps the old picture
 	}
+	fix_skip_frame_edge(key, img);
 	const bool fresh = !tex;
 	if (fresh) {
 		// The deleter returns the GPU memory when the last user lets go (unless the renderer is already gone).

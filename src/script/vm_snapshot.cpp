@@ -1000,6 +1000,32 @@ struct Reader {
 		}
 	}
 
+	// Old getColor(-1) wrote zero for corner 0 and left SQMATH_RET_* stubs in
+	// the other corners. Recover only affected actions before the reset callback.
+	void repair_legacy_colors() {
+		const auto action = make_string(vm, "setColor"), src = make_string(vm, "src"), dst = make_string(vm, "dst");
+		const auto red = make_string(vm, "r");
+		for (const auto& obj : objs) {
+			SQObjectPtr colors;
+			if (type(obj) != OT_TABLE || !_table(obj)->Get(action, colors) || type(colors) != OT_ARRAY || _array(colors)->Size() != 4) continue;
+			bool broken = false;
+			for (int i = 0; i < 4; i++) {
+				const auto& entry = _array(colors)->_values[i];
+				SQObjectPtr from, r;
+				if (type(entry) != OT_TABLE || !_table(entry)->Get(src, from) || type(from) != OT_TABLE ||
+					!_table(from)->Get(red, r) || type(r) != OT_NATIVECLOSURE) continue;
+				const auto& vars = _nativeclosure(r)->_outervalues;
+				if (vars.size() == 1 && type(vars[0]) == OT_STRING && std::strncmp(_stringval(vars[0]), "SQMATH_RET_", 11) == 0) broken = true;
+			}
+			if (!broken) continue;
+			for (int i = 0; i < 4; i++) {
+				const auto& entry = _array(colors)->_values[i];
+				SQObjectPtr to;
+				if (type(entry) == OT_TABLE && _table(entry)->Get(dst, to) && type(to) == OT_TABLE) _table(entry)->Set(src, SQObjectPtr(_table(to)->Clone()));
+			}
+		}
+	}
+
 	int run(const std::vector<std::pair<std::string, SQObjectPtr>>* /*unused*/) {
 		reg.build(vm);
 		root = _table(vm->_roottable);
@@ -1039,6 +1065,7 @@ struct Reader {
 			}
 			file_obj_seek(in.f, resume);
 		}
+		repair_legacy_colors();
 		const uint32_t nreset = in.u32();
 		int result = soft_error;
 		for (uint32_t i = 0; i < nreset && in.ok; i++) {

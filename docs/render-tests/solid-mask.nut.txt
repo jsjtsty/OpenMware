@@ -1,0 +1,19 @@
+// A white solid mask must show the original red inside the rectangle and blue outside.
+::back <- SQSprite("back");
+::back.createColor(1024, 576, 0.0, 0.0, 1.0);
+::back.getColor(0);
+assert(::SQMATH_RET_3 == 1.0);
+::back.setPriority(29000);
+::clipRect <- SQSpriteMask("clipRect");
+::clipRect.createColor(230, 150, 1.0, 1.0, 1.0);
+::clipRect.move(400, 220, 0, 0);
+::clipRect.getColor(0);
+assert(::SQMATH_RET_1 == 1.0);
+::clipRect.setColor(1, 0.5, 1.0, 1.0, 0, 0);
+::clipRect.getColor(1);
+assert(::SQMATH_RET_1 == 0.5);
+::clipRect.setColor(1, 1.0, 1.0, 1.0, 0, 0);
+::front <- SQSprite("front");
+::front.createColor(1024, 576, 255, 0, 0);
+::front.setPriority(30000);
+::front.setMask("clipRect");

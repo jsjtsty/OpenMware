@@ -64,6 +64,7 @@ SQInteger ctor(HSQUIRRELVM v) {
 
 void init_image(Sprite* s, const std::string& file, int x, int y, int w, int h) {
 	s->kind = Sprite::Kind::Image;
+	s->color_factor = 255.f / host().color_scale;
 	s->file = file;
 	s->sub_x = x < 0 ? 0 : x;
 	s->sub_y = y < 0 ? 0 : y;
@@ -98,13 +99,20 @@ SQInteger create_color(HSQUIRRELVM v) { // (w, h, r, g, b)
 	s->kind = Sprite::Kind::Color;
 	s->width = arg_float(v, 2);
 	s->height = arg_float(v, 3);
-	for (auto& c : s->color) c.set({arg_float(v, 4), arg_float(v, 5), arg_float(v, 6)});
+	const float r = arg_float(v, 4), g = arg_float(v, 5), b = arg_float(v, 6);
+	TRACE_SPRITE("[f%d] [sprite %s] createColor %g %g %g %g %g\n", host().frame, s->name.c_str(), s->width, s->height, r, g, b);
+	// Solid sprites and masks share the script's white point. Keep explicit byte RGB
+	// used by the render tests, and retain the same units for corner animations.
+	const float unit = host().color_scale;
+	s->color_factor = (r > unit || g > unit || b > unit) ? 1.f : 255.f / unit;
+	for (auto& c : s->color) c.set({r * s->color_factor, g * s->color_factor, b * s->color_factor});
 	sq_pushinteger(v, 0); // 0 = success
 	return 1;
 }
 
 void init_screen(Sprite* s, float u, float vv, float w, float h) { // the region of what has been drawn below the sprite
 	s->kind = Sprite::Kind::Screen;
+	s->color_factor = 255.f / host().color_scale;
 	s->sub_x = static_cast<int>(std::max(0.f, u));
 	s->sub_y = static_cast<int>(std::max(0.f, vv));
 	s->width = w > 0 ? w : static_cast<float>(Stage::kWidth);
@@ -146,6 +154,7 @@ SQInteger target_create(HSQUIRRELVM v) {
 		return 1;
 	}
 	s->kind = Sprite::Kind::Image;
+	s->color_factor = 255.f / host().color_scale;
 	s->width = static_cast<float>(w);
 	s->height = static_cast<float>(h);
 	TRACE_SPRITE("[f%d] [sprite %s] target %dx%d capture=%d\n", host().frame, s->name.c_str(), w, h, s->is_capture ? 1 : 0);
@@ -266,16 +275,27 @@ SQInteger get_size(HSQUIRRELVM v) {
 	return 0;
 }
 
-SQInteger set_color(HSQUIRRELVM v) { // (num 0..3 corner, r, g, b, time_ms, tempo)
+// -1 addresses all four corners. SQMATH_GetResult_Color4 reads four RGBA tuples.
+SQInteger set_color(HSQUIRRELVM v) {
 	Sprite* s = spr(v);
-	const int n = static_cast<int>(arg_int(v, 2));
-	if (n >= 0 && n < 4) s->color[n].start({arg_float(v, 3), arg_float(v, 4), arg_float(v, 5)}, arg_float(v, 6), static_cast<int>(arg_int(v, 7)));
+	const SQInteger n = arg_int(v, 2);
+	const float factor = s->color_factor;
+	for (int i = 0; i < 4; i++) {
+		if (n != -1 && n != i) continue;
+		s->color[i].start({arg_float(v, 3) * factor, arg_float(v, 4) * factor, arg_float(v, 5) * factor},
+						  arg_float(v, 6), static_cast<int>(arg_int(v, 7)));
+	}
 	return 0;
 }
 SQInteger get_color(HSQUIRRELVM v) {
 	const Sprite* s = spr(v);
-	const int n = static_cast<int>(arg_int(v, 2));
-	for (int i = 0; i < 3; i++) set_ret(v, i + 1, (n >= 0 && n < 4) ? s->color[n].value[i] : 0.f);
+	const SQInteger n = arg_int(v, 2);
+	for (int i = 0; i < 4; i++) {
+		if (n != -1 && n != i) continue;
+		const int base = n == -1 ? 4 * i : 0;
+		for (int c = 0; c < 3; c++) set_ret(v, base + c + 1, s->color[i].value[c] / s->color_factor);
+		set_ret(v, base + 4, s->fade.value[0] * host().color_scale);
+	}
 	return 0;
 }
 
