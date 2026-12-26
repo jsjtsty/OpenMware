@@ -5,11 +5,15 @@
 #include "script/bind.h"
 #include "script/host.h"
 
+#include <SDL3/SDL_misc.h>
+#include <SDL3/SDL_stdinc.h>
+
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <random>
+#include <string_view>
 
 namespace omw {
 namespace {
@@ -44,8 +48,36 @@ SQInteger get_save_root(HSQUIRRELVM v) { sq_pushstring(v, save_root().c_str(), -
 SQInteger set_save_root(HSQUIRRELVM v) { save_root() = sqb::arg_string(v, 2); return 0; }
 SQInteger get_temp_root(HSQUIRRELVM v) { sq_pushstring(v, "temp/", -1); return 1; }
 
-SQInteger system_call(HSQUIRRELVM v) { // (command) -> 0 on success; no external commands are run
-	sq_pushinteger(v, 0);
+// SystemCall is used for title notes and support links. Never pass script
+// commands, local paths or custom protocols to a shell or the OS URL handler.
+bool is_web_url(std::string_view url) {
+	const auto scheme = url.find("://");
+	if (!((scheme == 4 && SDL_strncasecmp(url.data(), "http", 4) == 0) ||
+		  (scheme == 5 && SDL_strncasecmp(url.data(), "https", 5) == 0))) return false;
+	const auto rest = url.substr(scheme + 3);
+	const auto authority = rest.substr(0, rest.find_first_of("/?#"));
+	if (authority.empty() || authority.front() == ':' || authority.find('@') != std::string_view::npos) return false;
+	const char* p = rest.data();
+	size_t left = rest.size();
+	while (left) {
+		const auto ch = SDL_StepUTF8(&p, &left);
+		if (ch <= 0x20 || ch == 0x7f || ch == '\\' || ch == '"' || ch == SDL_INVALID_UNICODE_CODEPOINT) return false;
+	}
+	return true;
+}
+
+SQInteger system_call(HSQUIRRELVM v) {
+	const SQChar* url = nullptr;
+	bool opened = false;
+	if (sq_gettop(v) != 2 || SQ_FAILED(sq_getstring(v, 2, &url)) ||
+		!is_web_url({url, static_cast<size_t>(sq_getsize(v, 2))})) {
+		std::fprintf(stderr, "[SystemCall] rejected command or invalid web URL\n");
+	} else if (!ScriptHost::current()->stage) {
+		std::fprintf(stderr, "[SystemCall] web links disabled in headless mode\n");
+	} else if (!(opened = SDL_OpenURL(url))) {
+		std::fprintf(stderr, "[SystemCall] failed to open web URL: %s\n", SDL_GetError());
+	}
+	sq_pushinteger(v, opened ? 0 : -1);
 	return 1;
 }
 

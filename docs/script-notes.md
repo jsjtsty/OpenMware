@@ -25,6 +25,9 @@ The entry point in the exe is `Diesel::CTaskMain` (FUN_0046a150) which loads `ma
   SystemCall, CountTextLength, TokenizeText, ConvertToUTF16, GetSavePathRoot, GetTempPathRoot, FileDelete, ClearReferenceTable,
   SerializeRootTable, DeserializeRootTable, ResetNGCode, AddNGCode_HeadOfLine/EndOfLine, plus helper-registered ones whose names the
   decompile lost.
+- `SystemCall(url)` hands HTTP and HTTPS links to the platform via `SDL_OpenURL`. It returns 0 when the OS accepts
+  the request and -1 on rejection or launch failure. Shell commands, local paths, and other schemes are disabled.
+  The headless script runner never opens links.
 - `ref/analysis/sqbind/bindings.json` is **incomplete** (the extractor needs a string literal in the decompile; e.g. `SQApp.loadSystemFont`,
   `SQAction1D.setAction` are registered but missing). The runtime therefore resolves unknown members of the stub classes to logging stubs
   (`ScriptHost::missing`), and `scriptrun --discover` prints the real API actually used.

@@ -52,6 +52,11 @@ if(APPLE OR ANDROID)
 	# Use the target SDK/NDK for both omw_archive and FreeType.
 	set(ZLIB_USE_STATIC_LIBS OFF)
 	find_package(ZLIB REQUIRED MODULE)
+	if(IOS AND ZLIB_INCLUDE_DIR MATCHES "[.]sdk/usr/include/?$")
+		# The SDK already provides zlib.h. Adding its C headers via -isystem
+		# ahead of libc++ breaks <cstddef> with the Xcode generator.
+		set_property(TARGET ZLIB::ZLIB PROPERTY INTERFACE_INCLUDE_DIRECTORIES "")
+	endif()
 	# An incremental build may still have the previous bundled license.
 	file(REMOVE "${CMAKE_BINARY_DIR}/licenses/zlib-ng-LICENSE.md")
 else()
