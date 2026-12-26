@@ -1,5 +1,6 @@
 package org.openmware.app.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -65,10 +66,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -280,7 +281,7 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
         }
         Confirm.LastRunLog -> {
             val log = remember(game.id) { repo.lastRunLog(game) }
-            val clipboard = LocalClipboardManager.current
+            val clipboard = LocalClipboard.current
             AlertDialog(
                 onDismissRequest = dismiss,
                 title = { Text(stringResource(R.string.last_run_log)) },
@@ -291,7 +292,9 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
                 },
                 confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.log_done)) } },
                 dismissButton = {
-                    if (log.isNotBlank()) TextButton(onClick = { clipboard.setText(AnnotatedString(log)) }) {
+                    if (log.isNotBlank()) TextButton(onClick = {
+                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("log", log))) }
+                    }) {
                         Text(stringResource(R.string.copy_log))
                     }
                 },
@@ -316,7 +319,8 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
 @Composable
 private fun KeysDialog(initial: String, readText: (Uri) -> String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) text = runCatching { readText(uri) }.getOrDefault("")
     }
@@ -343,7 +347,14 @@ private fun KeysDialog(initial: String, readText: (Uri) -> String, onDismiss: ()
                     },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { text = clipboard.getText()?.text.orEmpty() }) { Text(stringResource(R.string.keys_paste_clipboard)) }
+                    TextButton(onClick = {
+                        scope.launch {
+                            val data = clipboard.getClipEntry()?.clipData
+                            if (data != null && data.itemCount > 0) {
+                                text = data.getItemAt(0).text?.toString().orEmpty()
+                            }
+                        }
+                    }) { Text(stringResource(R.string.keys_paste_clipboard)) }
                     TextButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.keys_import_file)) }
                 }
             }

@@ -41,8 +41,8 @@ endforeach()
 set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
 set(ZSTD_BUILD_DECOMPRESSOR ON CACHE BOOL "" FORCE)
 FetchContent_Declare(zstd
-	URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
-	URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+	URL https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz
+	URL_HASH SHA256=2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
 	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 	SOURCE_SUBDIR build/cmake
 	EXCLUDE_FROM_ALL)
@@ -81,8 +81,8 @@ foreach(_opt FT_DISABLE_BZIP2 FT_DISABLE_PNG FT_DISABLE_HARFBUZZ FT_DISABLE_BROT
 endforeach()
 set(FT_REQUIRE_ZLIB ON CACHE BOOL "" FORCE)
 FetchContent_Declare(freetype
-	URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-14-3
-	URL_HASH SHA256=dc49de6b01a266eef4876a4dd34d9842c475d3e28ff2eff63bd2fb760ab56261
+	URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-15-0
+	URL_HASH SHA256=87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8
 	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 	EXCLUDE_FROM_ALL)
 
