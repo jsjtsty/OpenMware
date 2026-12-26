@@ -34,7 +34,7 @@ Windows（Direct3D 12）和 macOS（Metal）为日常真机测试平台；Linux�
 * **文字与多媒体**：基于 FreeType 的字体度量与轮廓光栅化（游戏未自带字体时可回退系统 CJK 字体）、富文本标记，以及使用 FFmpeg 进行音视频（WMV3/VC-1）解码、图片解码与 PNG 编码。
 * **游玩与诊断**：虚拟机快照存读档、快速存档、快进与自动模式、剧情触发退出后重启续玩、按字节预算管理的纹理与音频缓存、按游戏独立保存的运行日志，以及启动信息横幅：
   ```text
-  OpenMware 0.3.1 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.14.3 | zstd 1.5.7 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
+  OpenMware 0.3.2 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.15.0 | zstd 1.6.0 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
   ```
 
 ## 构建

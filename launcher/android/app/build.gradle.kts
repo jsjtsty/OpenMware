@@ -54,7 +54,9 @@ android {
             if (fixedKey != null) signingConfig = fixedKey
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = fixedKey ?: signingConfigs.getByName("debug")
         }
     }

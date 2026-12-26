@@ -34,7 +34,7 @@ Windows (Direct3D 12) and macOS (Metal) are regularly tested on real hardware. L
 * **Text & media**: FreeType font metrics and outline rasterization (with host CJK fallback when a game ships no font), rich text markup, and FFmpeg for audio/video (WMV3/VC-1), image decoding, and PNG output.
 * **Gameplay & diagnostics**: VM-snapshot save/load, quick save, skip/auto mode, story-triggered exit/resume, byte-budgeted texture and audio caches, per-game run logs, and a startup diagnostic banner:
   ```text
-  OpenMware 0.3.1 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.14.3 | zstd 1.5.7 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
+  OpenMware 0.3.2 | macOS (metal) | SDL 3.4.22 | FFmpeg n9.1 | FreeType 2.15.0 | zstd 1.6.0 | zlib 1.2.12 | Squirrel 2.2.4 stable | 1280x720
   ```
 
 ## Building
