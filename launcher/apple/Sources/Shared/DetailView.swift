@@ -18,6 +18,9 @@ struct DetailView: View {
     @State private var showLastRunLog = false
     @State private var newName = ""
     @State private var confirmClear = false
+    @State private var confirmImport = false
+    @State private var pendingImportURL: URL?
+    @State private var saveMessage: String?
     @State private var confirmRemove = false
     @State private var keysDraft: KeysDraft?
     @State private var verifying = false
@@ -80,15 +83,20 @@ struct DetailView: View {
             Section(L("section_saves")) {
                 LabeledContent(L("detail_save_size"), value: saveBytes > 0 ? formatBytes(saveBytes) : L("detail_no_saves"))
                 #if os(iOS)
+                Button(L("detail_import_saves")) { pickSaveZip(game, hasExisting: saveBytes > 0) }
                 Button(L("detail_export_saves")) { exportSaves(game) }.disabled(saveBytes == 0)
                 Button(L("detail_clear_saves"), role: .destructive) { confirmClear = true }.disabled(saveBytes == 0)
                 #else
                 HStack {
+                    Button(L("detail_import_saves")) { pickSaveZip(game, hasExisting: saveBytes > 0) }
                     Button(L("detail_export_saves")) { exportSaves(game) }.disabled(saveBytes == 0)
                     Spacer()
                     Button(L("detail_clear_saves"), role: .destructive) { confirmClear = true }.disabled(saveBytes == 0)
                 }
                 #endif
+                if let saveMessage {
+                    Text(saveMessage).font(.callout).foregroundStyle(.secondary)
+                }
             }
 
             Section {
@@ -139,6 +147,14 @@ struct DetailView: View {
             Button(L("save")) { store.rename(game, to: newName) }
             Button(L("cancel"), role: .cancel) {}
         }
+        .confirmationDialog(L("confirm_import_saves", game.name), isPresented: $confirmImport, titleVisibility: .visible) {
+            Button(L("detail_import_saves"), role: .destructive) {
+                if let url = pendingImportURL {
+                    pendingImportURL = nil
+                    runImport(game, url: url)
+                }
+            }
+        }
         .confirmationDialog(L("confirm_clear_saves", game.name), isPresented: $confirmClear, titleVisibility: .visible) {
             Button(L("detail_clear_saves"), role: .destructive) { store.clearSaves(game); refresh += 1 }
         }
@@ -176,6 +192,38 @@ struct DetailView: View {
                 verifying = false
                 verifyMessage = result.ok ? L("verify_ok", result.archives) : L("verify_failed", result.message)
             }
+        }
+    }
+
+    private func pickSaveZip(_ game: Game, hasExisting: Bool) {
+        let handlePick: (URL) -> Void = { url in
+            if hasExisting {
+                pendingImportURL = url
+                confirmImport = true
+            } else {
+                runImport(game, url: url)
+            }
+        }
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.zip]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            handlePick(url)
+        }
+        #else
+        DocumentPicker.present(types: [.zip], onPick: handlePick)
+        #endif
+    }
+
+    private func runImport(_ game: Game, url: URL) {
+        do {
+            let count = try store.importSaves(game, from: url)
+            saveMessage = L("detail_import_saves_ok", count)
+            refresh += 1
+        } catch {
+            saveMessage = L("detail_import_saves_failed", error.localizedDescription)
         }
     }
 

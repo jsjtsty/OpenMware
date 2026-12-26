@@ -54,6 +54,9 @@
 "detail_keys" = "Keys";
 "detail_verify" = "Verify Game Files and Keys";
 "detail_keys_replace" = "Replace Keys…";
+"detail_import_saves" = "Import Save Data…";
+"detail_import_saves_ok" = "Imported %d save files.";
+"detail_import_saves_failed" = "Could not import save data: %@";
 "detail_export_saves" = "Export Save Data…";
 "detail_reveal" = "Show in Finder";
 "detail_clear_saves" = "Delete Save Data";
@@ -64,6 +67,7 @@
 "detail_section_danger" = "Delete";
 "select_game" = "Select a game";
 "confirm_clear_saves" = "Delete all save data of “%@”? This action cannot be undone.";
+"confirm_import_saves" = "Replace all existing save data of “%@” with the selected archive? This action cannot be undone.";
 "confirm_remove" = "Remove “%@” from the library? Copied files and save data will be deleted. A linked folder is not affected.";
 "verify_ok" = "Verification passed: %d archives were opened successfully with the keys.";
 "verify_failed" = "Verification failed: %@";

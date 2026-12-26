@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ZIPFoundation
 
 #if os(macOS)
 import AppKit
@@ -300,15 +301,66 @@ final class LibraryStore: ObservableObject {
 
     /// A zip of the save folder in the temporary directory (for sharing / saving).
     func exportSaves(_ game: Game) -> URL? {
-        var coordinationError: NSError?
-        var result: URL?
+        let fm = FileManager.default
         let safe = game.name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "_")
-        NSFileCoordinator().coordinate(readingItemAt: dataURL(game), options: .forUploading, error: &coordinationError) { zip in
-            let dest = FileManager.default.temporaryDirectory.appendingPathComponent("\(safe.isEmpty ? "game" : safe)-save.zip")
-            try? FileManager.default.removeItem(at: dest)
-            if (try? FileManager.default.copyItem(at: zip, to: dest)) != nil { result = dest }
+        let dest = fm.temporaryDirectory.appendingPathComponent("\(safe.isEmpty ? "game" : safe)-save.zip")
+        try? fm.removeItem(at: dest)
+        let base = dataURL(game)
+        let basePath = base.standardizedFileURL.path
+        let prefix = basePath.hasSuffix("/") ? basePath : basePath + "/"
+        guard let archive = try? Archive(url: dest, accessMode: .create) else { return nil }
+        guard let enumerator = fm.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey]) else { return nil }
+        for case let fileURL as URL in enumerator {
+            if fileURL.lastPathComponent == ".DS_Store" { continue }
+            guard (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            let full = fileURL.standardizedFileURL.path
+            guard full.hasPrefix(prefix) else { continue }
+            let rel = String(full.dropFirst(prefix.count))
+            try? archive.addEntry(with: rel, fileURL: fileURL, compressionMethod: .deflate)
         }
-        return result
+        return dest
+    }
+
+    /// Replaces the game's save folder with the contents of a ZIP archive.
+    /// Accepts archives rooted at `data/` (e.g. `data/save/...`) or directly inside it (`save/...`).
+    func importSaves(_ game: Game, from zipURL: URL) throws -> Int {
+        let fm = FileManager.default
+        let accessed = zipURL.startAccessingSecurityScopedResource()
+        defer { if accessed { zipURL.stopAccessingSecurityScopedResource() } }
+
+        let staging = fm.temporaryDirectory.appendingPathComponent("import-saves-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+
+        let stagingPath = staging.standardizedFileURL.path
+        let stagingRoot = stagingPath.hasSuffix("/") ? stagingPath : stagingPath + "/"
+
+        let archive = try Archive(url: zipURL, accessMode: .read)
+        var count = 0
+        for entry in archive where entry.type == .file {
+            var raw = entry.path.replacingOccurrences(of: "\\", with: "/")
+            while raw.hasPrefix("/") { raw.removeFirst() }
+            if raw.isEmpty || raw.hasPrefix("__MACOSX/") || raw == ".DS_Store" || raw.hasSuffix("/.DS_Store") { continue }
+            let normalized = raw.hasPrefix("data/") ? String(raw.dropFirst("data/".count)) : raw
+            if normalized.isEmpty { continue }
+            let target = staging.appendingPathComponent(normalized).standardizedFileURL
+            guard target.path.hasPrefix(stagingRoot) else {
+                throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "Unsafe archive path: \(entry.path)"])
+            }
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            _ = try archive.extract(entry, to: target)
+            count += 1
+        }
+        guard count > 0 else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "Archive contains no save files"])
+        }
+
+        let dest = dataURL(game)
+        try? fm.removeItem(at: dest)
+        try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.moveItem(at: staging, to: dest)
+        objectWillChange.send()
+        return count
     }
 
     // MARK: Playing
