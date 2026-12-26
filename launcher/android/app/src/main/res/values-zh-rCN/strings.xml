@@ -46,11 +46,15 @@
     <string name="detail_keys">密钥</string>
     <string name="detail_keys_replace">更换密钥</string>
     <string name="detail_rename">重命名</string>
+    <string name="detail_import_saves">导入存档</string>
+    <string name="detail_import_saves_ok">已导入 %1$d 个存档文件</string>
+    <string name="detail_import_saves_failed">导入存档失败：%1$s</string>
     <string name="detail_export_saves">导出存档</string>
     <string name="detail_clear_saves">删除存档</string>
     <string name="detail_remove">移除游戏</string>
     <string name="detail_no_saves">没有存档</string>
     <string name="confirm_clear_saves">删除“%1$s”的全部存档？此操作无法撤销。</string>
+    <string name="confirm_import_saves">用所选存档包覆盖“%1$s”现有的全部存档？此操作无法撤销。</string>
     <string name="confirm_remove">从本设备移除“%1$s”及其复制的文件？存档也会一并删除。</string>
     <string name="cannot_play_keys">请先导入密钥后再开始游戏。</string>
     <string name="cannot_play_incomplete">游戏文件不完整。</string>

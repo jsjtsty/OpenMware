@@ -2,6 +2,7 @@ package org.openmware.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -81,7 +83,7 @@ import org.openmware.app.R
 import org.openmware.app.data.GameStatus
 import org.openmware.app.data.Keys
 
-private enum class Confirm { None, Rename, EditKeys, ClearSaves, Remove, LastRunLog }
+private enum class Confirm { None, Rename, EditKeys, ClearSaves, ImportSaves, Remove, LastRunLog }
 
 /** One game: play, state, keys, saves, files. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,6 +107,32 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
     val saveBytes = remember(game, refresh, revision) { paths.saveBytes() }
     val keyCount = remember(game, refresh, revision) { Keys.count(paths.keysFile) }
     val archiveCount = remember(game, refresh, revision) { paths.archives().size }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    val runImport: (Uri) -> Unit = { uri ->
+        scope.launch {
+            runCatching { repo.importSaves(game, uri) }
+                .onSuccess { count ->
+                    refresh++
+                    Toast.makeText(context, context.getString(R.string.detail_import_saves_ok, count), Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { err ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.detail_import_saves_failed, err.localizedMessage ?: err.javaClass.simpleName),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+        }
+    }
+    val pickSaveZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (saveBytes > 0) {
+            pendingImportUri = uri
+            dialog = Confirm.ImportSaves
+        } else {
+            runImport(uri)
+        }
+    }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -198,6 +226,9 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
                         if (saveBytes > 0) formatBytes(saveBytes) else stringResource(R.string.detail_no_saves),
                         icon = Icons.Rounded.Save,
                     ),
+                    GroupRow(stringResource(R.string.detail_import_saves), icon = Icons.Rounded.FileOpen, onClick = {
+                        pickSaveZip.launch(arrayOf("*/*"))
+                    }),
                     GroupRow(stringResource(R.string.detail_export_saves), icon = Icons.Rounded.Share, enabled = saveBytes > 0, onClick = {
                         scope.launch {
                             val zip = repo.exportSaves(game)
@@ -265,6 +296,15 @@ fun DetailScreen(vm: LauncherViewModel, id: String) {
                     }
                 },
             )
+        }
+        Confirm.ImportSaves -> ConfirmDialog(
+            stringResource(R.string.confirm_import_saves, game.name),
+            onNo = { pendingImportUri = null; dismiss() },
+        ) {
+            val uri = pendingImportUri
+            pendingImportUri = null
+            dismiss()
+            if (uri != null) runImport(uri)
         }
         Confirm.Remove -> ConfirmDialog(stringResource(R.string.confirm_remove, game.name), onNo = dismiss) {
             dismiss(); repo.remove(game); vm.back()

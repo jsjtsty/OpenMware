@@ -46,11 +46,15 @@
     <string name="detail_keys">Keys</string>
     <string name="detail_keys_replace">Replace keys</string>
     <string name="detail_rename">Rename</string>
+    <string name="detail_import_saves">Import save data</string>
+    <string name="detail_import_saves_ok">Imported %1$d save files</string>
+    <string name="detail_import_saves_failed">Could not import save data: %1$s</string>
     <string name="detail_export_saves">Export save data</string>
     <string name="detail_clear_saves">Delete save data</string>
     <string name="detail_remove">Remove game</string>
     <string name="detail_no_saves">No save data</string>
     <string name="confirm_clear_saves">Delete all save data of “%1$s”? This cannot be undone.</string>
+    <string name="confirm_import_saves">Replace all existing save data of “%1$s” with the selected archive? This cannot be undone.</string>
     <string name="confirm_remove">Remove “%1$s” and its copied files from this device? Save data is deleted too.</string>
     <string name="cannot_play_keys">Import the keys before playing.</string>
     <string name="cannot_play_incomplete">The game files are incomplete.</string>

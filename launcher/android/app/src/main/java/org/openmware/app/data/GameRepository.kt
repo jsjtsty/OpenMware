@@ -21,6 +21,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** What the user picked in the folder chooser, before anything is copied. */
@@ -172,6 +173,52 @@ class GameRepository(private val context: Context) {
             }
         }
         out
+    }
+
+    /**
+     * Replaces the game's save folder with the contents of a ZIP archive.
+     * Accepts archives rooted at `data/` (e.g. `data/save/...`) or directly inside it (`save/...`).
+     */
+    suspend fun importSaves(game: Game, uri: Uri): Int = withContext(Dispatchers.IO) {
+        val staging = File(context.cacheDir, "import-saves-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val stagingRoot = staging.canonicalPath + File.separator
+            var count = 0
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("Cannot open selected archive")
+            stream.use { input ->
+                ZipInputStream(input.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        try {
+                            if (entry.isDirectory) continue
+                            val raw = entry.name.replace('\\', '/').trimStart('/')
+                            if (raw.isEmpty() || raw.startsWith("__MACOSX/") || raw.endsWith("/.DS_Store") || raw == ".DS_Store") continue
+                            val normalized = if (raw.startsWith("data/")) raw.removePrefix("data/") else raw
+                            if (normalized.isEmpty()) continue
+                            val target = File(staging, normalized)
+                            if (!target.canonicalPath.startsWith(stagingRoot)) {
+                                throw IOException("Unsafe archive path: ${entry.name}")
+                            }
+                            target.parentFile?.mkdirs()
+                            target.outputStream().buffered().use { out -> zip.copyTo(out) }
+                            count++
+                        } finally {
+                            zip.closeEntry()
+                        }
+                    }
+                }
+            }
+            if (count == 0) throw IOException("Archive contains no save files")
+            val dest = paths(game).dataDir
+            dest.deleteRecursively()
+            dest.mkdirs()
+            staging.copyRecursively(dest, overwrite = true)
+            persist(entries)
+            count
+        } finally {
+            staging.deleteRecursively()
+        }
     }
 
     fun markPlayStarted(game: Game) = update(game.id) { it.copy(lastPlayedAt = System.currentTimeMillis()) }
