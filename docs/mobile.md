@@ -19,6 +19,9 @@ The game's own scripts already contain the phone controls; the engine feeds them
 * **Tap**: click (SDL turns a tap into a left click): advance the text, press buttons, pick a choice.
 * **Press and hold (about 0.5 s, finger not moving)**: open the system menu (the right-click menu on a PC); do the same to close it. The menu has skip, auto, backlog, save/load and config.
 * **Two-finger tap** (a second finger touching while one is down): right click, which opens the system menu at once and closes it again.
+* **Backlog**: drag down to see older lines or up to see newer lines. The standard Backlog coasts after a swipe. The third-route Backlog stops on release.
 * **Android back button**: Esc (asks whether to quit).
 
 Test without a device: `openmware-player ... --touch FRAME:X:Y:FRAMES` (repeatable, each one is its own finger) holds a finger at game position (X, Y) for FRAMES frames.
+
+To test scrolling with Backlog open, use `--touch 100:500:160:31:500:460 --touch 240:500:455:31:500:245` and adjust the start frames as needed. The optional last two values specify the final position before release. At 60 Hz these drags move 10 and −7 game pixels per frame, giving vertical velocities of 0.60 and −0.42 pixels/ms. Check that the text follows each drag and that lifting and touching elsewhere causes no jump.

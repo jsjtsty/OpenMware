@@ -38,7 +38,7 @@ struct InputState {
 	// frame it touches down until the frame it lifts (state UP, once). Positions are in game pixels, times in milliseconds.
 	struct Touch {
 		SDL_FingerID id = 0;
-		float x = 0, y = 0, dx = 0, dy = 0, vx = 0, vy = 0; // dx/dy: movement during this frame; v: px per second
+		float x = 0, y = 0, dx = 0, dy = 0, vx = 0, vy = 0; // dx/dy: movement during this frame; v: game pixels per millisecond
 		float start_x = 0, start_y = 0, time_ms = 0;
 		int state = 1;
 		bool moving = false;      // has left the spot it touched down on

@@ -221,8 +221,8 @@ void InputState::poll(SDL_Window* window, int game_w, int game_h, float dt_ms) {
 			it->x = gx;
 			it->y = gy;
 			if (dt_ms > 0) {
-				it->vx = it->dx * 1000.f / dt_ms;
-				it->vy = it->dy * 1000.f / dt_ms;
+				it->vx = it->dx / dt_ms;
+				it->vy = it->dy / dt_ms;
 			}
 			if (std::hypot(gx - it->start_x, gy - it->start_y) > 12.f) it->moving = true; // a finger is never perfectly still
 			if (e.type != SDL_EVENT_FINGER_MOTION) {
@@ -254,6 +254,16 @@ void InputState::poll(SDL_Window* window, int game_w, int game_h, float dt_ms) {
 			key_held_ms[i] += dt_ms;
 			key_repeat_ms[i] += dt_ms;
 		}
+	}
+
+	// Backlog uses the cursor for dragging and touch velocity for inertia. Use the same
+	// finger for both, so landing far from the previous cursor never counts as a drag.
+	if (const auto* t = touch(0)) {
+		mouse_x = last_x_ = t->x;
+		mouse_y = last_y_ = t->y;
+		mouse_dx = t->dx;
+		mouse_dy = t->dy;
+		return;
 	}
 
 	// SDL mouse positions and window sizes use window coordinates, including on Retina.

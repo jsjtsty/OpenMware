@@ -347,16 +347,21 @@ bool Session::tick(bool wait_when_idle) {
 			if (c.click) input.tap_mouse(c.button);
 		}
 	for (const auto& c : opt.touch_cmds) {
-		if (frame != c.frame && frame != c.frame + c.frames) continue;
+		const int elapsed = frame - c.frame;
+		if (elapsed < 0 || elapsed > c.frames) continue;
+		if (elapsed && elapsed < c.frames && c.x == c.end_x && c.y == c.end_y) continue;
+		const float progress = c.frames > 1 ? std::min(1.f, float(elapsed) / (c.frames - 1)) : 0.f;
+		const float x = c.x + (c.end_x - c.x) * progress;
+		const float y = c.y + (c.end_y - c.y) * progress;
 		int ww = 0, wh = 0;
 		SDL_GetWindowSize(gpu.window, &ww, &wh);
 		const float s = std::min(static_cast<float>(ww) / Stage::kWidth, static_cast<float>(wh) / Stage::kHeight);
 		SDL_Event ev{};
-		ev.type = frame == c.frame ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP;
+		ev.type = elapsed == 0 ? SDL_EVENT_FINGER_DOWN : elapsed == c.frames ? SDL_EVENT_FINGER_UP : SDL_EVENT_FINGER_MOTION;
 		ev.tfinger.touchID = 1;
 		ev.tfinger.fingerID = 1 + (&c - opt.touch_cmds.data()); // each --touch is its own finger
-		ev.tfinger.x = ((ww - Stage::kWidth * s) * 0.5f + c.x * s) / ww;
-		ev.tfinger.y = ((wh - Stage::kHeight * s) * 0.5f + c.y * s) / wh;
+		ev.tfinger.x = ((ww - Stage::kWidth * s) * 0.5f + x * s) / ww;
+		ev.tfinger.y = ((wh - Stage::kHeight * s) * 0.5f + y * s) / wh;
 		SDL_PushEvent(&ev);
 	}
 	for (const auto& c : opt.auto_clicks)
