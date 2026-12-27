@@ -37,6 +37,7 @@ public:
 	void replace_dynamic_texture(Texture* t, int w, int h, const uint8_t* rgba);
 	void destroy_dynamic_texture(Texture* t);
 	FontLibrary& fonts() { return fonts_; }
+	TextRaster& text_raster() { return text_raster_; }
 	// Creation also invalidates cached draw lists because texture addresses can be reused.
 	uint64_t texture_revision() const { return texture_revision_; }
 	int supersample() const { return ss_; }
@@ -96,6 +97,7 @@ private:
 	Texture white_;
 	std::vector<std::unique_ptr<Texture>> dynamic_;
 	FontLibrary fonts_;
+	TextRaster text_raster_;
 	// Picture cache: ~5 bytes per pixel (RGBA on the GPU plus the CPU alpha mask), 256 MB of idle pictures.
 	SharedCache<Texture> textures_{256u << 20};
 	// Cell the textures' deleters read the device from; emptied at shutdown so late releases do nothing.

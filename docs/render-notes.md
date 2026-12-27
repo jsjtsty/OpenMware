@@ -77,8 +77,12 @@ The game frame (and the temporary effect textures and capture sprites that belon
 The renderer chooses a fixed factor of 1–4 from the largest game viewport in physical pixels across connected displays.
 Other platforms choose the factor from the desktop height. `OMW_SS` overrides the factor. Window and input coordinates stay
 logical. `RenderPass::hi` marks passes that live at frame resolution. Text bitmaps are rasterized at the same factor
-(`rasterize_text(..., scale)`) while the sprite keeps its logical size. Surfaces (`SQSpriteRenderTarget`) stay at 1x; a capture
+(`TextRaster::draw`) while the sprite keeps its logical size. Surfaces (`SQSpriteRenderTarget`) stay at 1x; a capture
 sprite drawn inside a surface pass would mismatch (not seen in the game). Screenshots (`--shot`) use the supersampled frame size.
+
+Text layout and typing timers remain available to scripts while a sprite is hidden. Building a quad requests
+the final visible glyphs, including when the sprite supplies a mask or displacement map. Measurement alone
+does not allocate a texture. The renderer reuses one RGBA buffer across text uploads.
 
 ## Frame pacing and idle scenes
 

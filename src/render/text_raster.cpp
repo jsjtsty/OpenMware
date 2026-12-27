@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <limits>
 
@@ -333,7 +334,7 @@ FT_GlyphSlot rasterized_glyph(const LaidGlyph& g, float scale) {
 }
 
 void draw_glyph(const LaidGlyph& g, FT_GlyphSlot glyph, float ox, float oy, const float rgb[3], float alpha,
-				int w, int h, float k, std::vector<uint8_t>& rgba) {
+				int w, int h, float k, uint8_t* rgba) {
 	const FT_Bitmap& bitmap = glyph->bitmap;
 	const int gw = static_cast<int>(bitmap.width), gh = static_cast<int>(bitmap.rows);
 	const int px0 = static_cast<int>(std::floor((g.x + ox) * k)) + glyph->bitmap_left;
@@ -355,8 +356,14 @@ void draw_glyph(const LaidGlyph& g, FT_GlyphSlot glyph, float ox, float oy, cons
 
 } // namespace
 
-void rasterize_text(const TextLayout& layout, const TextStyle& st, int visible, int w, int h, std::vector<uint8_t>& rgba, float k) {
-	rgba.assign(static_cast<size_t>(w) * h * 4, 0);
+const uint8_t* TextRaster::draw(const TextLayout& layout, const TextStyle& st, int visible, int w, int h, float k) {
+	const size_t bytes = static_cast<size_t>(w) * h * 4;
+	if (bytes > capacity_) {
+		pixels_ = std::make_unique_for_overwrite<uint8_t[]>(bytes);
+		capacity_ = bytes;
+	}
+	auto* rgba = pixels_.get();
+	std::memset(rgba, 0, bytes);
 	auto shown = [&](const LaidGlyph& g) { return g.ruby ? g.base_first < visible : g.index < visible; };
 	if (st.shadow_type != 0 && st.shadow_gap > 0) {
 		const float gap = static_cast<float>(st.shadow_gap);
@@ -376,6 +383,7 @@ void rasterize_text(const TextLayout& layout, const TextStyle& st, int visible, 
 		const auto it = g.ruby ? st.char_color.end() : st.char_color.find(g.index);
 		draw_glyph(g, glyph, 0, 0, it != st.char_color.end() ? it->second.data() : st.color, 1.f, w, h, k, rgba);
 	}
+	return rgba;
 }
 
 } // namespace omw

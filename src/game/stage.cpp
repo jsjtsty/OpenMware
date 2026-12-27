@@ -103,6 +103,7 @@ void Stage::update(float dt_ms) {
 
 namespace {
 DrawQuad make_quad(const Sprite* s, const Sprite::Pose* pose = nullptr) {
+	if (s->prepare_texture) s->prepare_texture();
 	DrawQuad d;
 	d.texture = s->texture;
 	d.a = s->fade.value[0];
@@ -192,9 +193,9 @@ DrawItem make_item(const Sprite* s, const Sprite::Pose* pose = nullptr) {
 		d.has_mask = true;
 		d.mask = make_quad(m.get());
 	}
-	if (const auto m = s->displacement.lock(); m && m->texture) {
-		d.has_disp = true;
+	if (const auto m = s->displacement.lock(); m && (m->texture || m->prepare_texture)) {
 		d.disp = make_quad(m.get());
+		d.has_disp = d.disp.texture != nullptr;
 	}
 	if (s->trans_on && s->trans_tex) {
 		d.trans_tex = s->trans_tex;

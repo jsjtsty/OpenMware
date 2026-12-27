@@ -46,7 +46,8 @@ struct TextRef : SpriteRef {
 		if (tex && ScriptHost::current() && ScriptHost::current()->renderer) ScriptHost::current()->renderer->destroy_dynamic_texture(tex);
 		if (sprite) {
 			sprite->texture = nullptr;
-			sprite->tick = nullptr; // the lambda points at this object
+			sprite->tick = nullptr; // both callbacks point at this object
+			sprite->prepare_texture = nullptr;
 		}
 	}
 
@@ -56,7 +57,8 @@ struct TextRef : SpriteRef {
 		return std::min(layout.char_count, static_cast<int>(std::ceil(f * layout.char_count)));
 	}
 
-	void relayout() {
+	void ensure_layout() {
+		if (!dirty) return;
 		Renderer2D* r = host().renderer;
 		if (!r) return;
 		style.font = r->fonts().lookup(face);
@@ -68,30 +70,29 @@ struct TextRef : SpriteRef {
 		}
 		layout = layout_text(runs, style);
 		if (host().verbose) std::printf("[text %s] layout %.0fx%.0f, %d chars, %zu runs\n", sprite ? sprite->name.c_str() : "?", layout.width, layout.height, layout.char_count, runs.size());
+		bmp_w = std::max(1, style.field_w > 0 ? style.field_w : static_cast<int>(std::ceil(layout.width)) + 1);
+		bmp_h = std::max(1, std::max(style.field_h, static_cast<int>(std::ceil(layout.height))));
+		sprite->kind = Sprite::Kind::Image;
+		sprite->width = static_cast<float>(bmp_w);
+		sprite->height = static_cast<float>(bmp_h);
 		dirty = false;
 		shown = -1;
 	}
 
-	void refresh() {
-		Renderer2D* r = host().renderer;
-		if (!r) return;
-		if (dirty) relayout();
+	// Measurements and typing state are synchronous. Only a draw needs the final pixels.
+	void prepare_texture() {
+		ensure_layout();
 		const int vis = visible();
 		if (vis == shown) return;
+		Renderer2D* r = host().renderer;
+		if (!r) return;
+		const int ss = r->supersample();
+		const int w = bmp_w * ss, h = bmp_h * ss;
+		const auto* px = r->text_raster().draw(layout, style, vis, w, h, static_cast<float>(ss));
+		if (!tex) tex = r->create_dynamic_texture(w, h, px);
+		else r->replace_dynamic_texture(tex, w, h, px);
+		sprite->texture = tex;
 		shown = vis;
-		bmp_w = std::max(1, style.field_w > 0 ? style.field_w : static_cast<int>(std::ceil(layout.width)) + 1);
-		bmp_h = std::max(1, std::max(style.field_h, static_cast<int>(std::ceil(layout.height))));
-		const int ss = r->supersample(); // the bitmap carries ss x the logical resolution; the sprite keeps the logical size
-		std::vector<uint8_t> px;
-		rasterize_text(layout, style, vis, bmp_w * ss, bmp_h * ss, px, static_cast<float>(ss));
-		if (!tex) tex = r->create_dynamic_texture(bmp_w * ss, bmp_h * ss, px.data());
-		else r->replace_dynamic_texture(tex, bmp_w * ss, bmp_h * ss, px.data());
-		if (sprite) {
-			sprite->kind = Sprite::Kind::Image;
-			sprite->texture = tex;
-			sprite->width = static_cast<float>(bmp_w);
-			sprite->height = static_cast<float>(bmp_h);
-		}
 	}
 };
 
@@ -112,12 +113,13 @@ SQInteger ctor(HSQUIRRELVM v) {
 	else t->sprite = std::make_shared<Sprite>();
 	t->sprite->kind = Sprite::Kind::None;
 	TextRef* raw = t;
+	t->sprite->prepare_texture = [raw] { raw->prepare_texture(); };
 	t->sprite->tick = [raw](float dt_ms) {
 		if (raw->typing) {
 			raw->typing_elapsed += dt_ms / 1000.f;
 			if (raw->typing_elapsed >= raw->typing_total) raw->typing = false;
 		}
-		raw->refresh();
+		raw->ensure_layout();
 	};
 	return 0;
 }
@@ -133,7 +135,7 @@ SQInteger set_text(HSQUIRRELVM v) { // create(text) / print(text)
 	t->dirty = true;
 	t->typing = false;
 	t->typing_elapsed = 0;
-	t->refresh();
+	t->ensure_layout();
 	return 0;
 }
 SQInteger clear_text(HSQUIRRELVM v) {
@@ -143,7 +145,7 @@ SQInteger clear_text(HSQUIRRELVM v) {
 	t->runs.clear();
 	t->dirty = true;
 	t->typing = false;
-	t->refresh();
+	t->ensure_layout();
 	return 0;
 }
 SQInteger get_string(HSQUIRRELVM v) { sq_pushstring(v, txt(v)->raw.c_str(), -1); return 1; }
@@ -212,7 +214,7 @@ SQInteger get_field_size(HSQUIRRELVM v) {
 }
 SQInteger get_size(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
-	t->refresh();
+	t->ensure_layout();
 	set_ret(v, 1, t->layout.width);
 	set_ret(v, 2, t->layout.height);
 	return 0;
@@ -242,18 +244,18 @@ SQInteger rect_result(HSQUIRRELVM v, const TextRef* t, const std::vector<Rect>& 
 }
 SQInteger get_character_rect(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
-	if (t->dirty) t->relayout();
+	t->ensure_layout();
 	return rect_result(v, t, t->layout.char_rects, arg_int(v, 2));
 }
 SQInteger get_ruby_rect(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
-	if (t->dirty) t->relayout();
+	t->ensure_layout();
 	return rect_result(v, t, t->layout.ruby_rects, arg_int(v, 2));
 }
 
 // ---- typing ----
 void restart_typing(TextRef* t) {
-	t->refresh();
+	t->ensure_layout();
 	if (t->typing_speed <= 0.f || t->layout.char_count == 0) {
 		t->typing = false;
 		t->typing_total = 0;
@@ -265,16 +267,14 @@ void restart_typing(TextRef* t) {
 	t->typing_total = total;
 	t->typing_elapsed = 0;
 	t->typing = true;
-	t->shown = -1;
-	t->refresh();
 }
 SQInteger begin_type(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	if (arg_int(v, 2)) restart_typing(t);
 	return 0;
 }
-SQInteger reset_type(HSQUIRRELVM v) { TextRef* t = txt(v); t->typing = false; t->refresh(); return 0; }
-SQInteger push_all(HSQUIRRELVM v) { TextRef* t = txt(v); t->typing = false; t->refresh(); return 0; }
+SQInteger reset_type(HSQUIRRELVM v) { TextRef* t = txt(v); t->typing = false; return 0; }
+SQInteger push_all(HSQUIRRELVM v) { TextRef* t = txt(v); t->typing = false; return 0; }
 SQInteger is_typing(HSQUIRRELVM v) { sq_pushbool(v, txt(v)->typing); return 1; }
 SQInteger set_typing_speed(HSQUIRRELVM v) { txt(v)->typing_speed = arg_float(v, 2); return 0; }
 SQInteger get_typing_speed(HSQUIRRELVM v) { sq_pushfloat(v, txt(v)->typing_speed); return 1; }
@@ -293,7 +293,6 @@ SQInteger set_typing_timer(HSQUIRRELVM v) {
 	TextRef* t = txt(v);
 	if (t->typing) {
 		t->typing_elapsed = std::min(std::max(0.f, arg_float(v, 2)), t->typing_total);
-		t->refresh();
 	}
 	return 0;
 }

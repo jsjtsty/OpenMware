@@ -86,4 +86,40 @@ int main() {
 	CHECK(list.size() == 1 && list.front().items.size() == 3);
 	history.invalidate();
 	CHECK(history.needs_draw(list, 1, true));
+
+	// Hidden text can advance its typing clock without generating pixels.
+	Stage text_stage;
+	Texture pixels;
+	pixels.w = pixels.h = 100;
+	auto text = text_stage.create("text");
+	text->kind = Sprite::Kind::Image;
+	text->width = text->height = 100;
+	text->erase = true;
+	int ticks = 0, draws = 0;
+	text->tick = [&](float) { ++ticks; };
+	text->prepare_texture = [&] { ++draws; text->texture = &pixels; };
+	text_stage.update(16);
+	text_stage.build_draw_list(list);
+	CHECK(ticks == 1 && draws == 0);
+	text->erase = false;
+	text->fade.value[0] = 0;
+	text_stage.build_draw_list(list);
+	CHECK(draws == 0);
+	text->fade.value[0] = 1;
+	text_stage.build_draw_list(list);
+	CHECK(draws == 1 && list.back().items.front().texture == &pixels);
+
+	// An indirect use must prepare the texture even when it has no standalone quad.
+	text->is_mask = true;
+	text->texture = nullptr;
+	auto source = text_stage.create("source");
+	source->kind = Sprite::Kind::Color;
+	source->mask = text;
+	text_stage.build_draw_list(list);
+	CHECK(draws == 2 && list.back().items.front().mask.texture == &pixels);
+	source->mask.reset();
+	text->texture = nullptr;
+	source->displacement = text;
+	text_stage.build_draw_list(list);
+	CHECK(draws == 3 && list.back().items.front().disp.texture == &pixels);
 }

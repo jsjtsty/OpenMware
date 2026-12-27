@@ -132,6 +132,7 @@ struct Sprite {
 	float near_clip = 1, far_clip = 100000;
 
 	std::function<void(float dt_ms)> tick; // optional per-frame hook (text typing)
+	std::function<void()> prepare_texture; // lazily materialize pixels for a draw or mask
 
 	Sprite();
 	void update(float dt_ms);

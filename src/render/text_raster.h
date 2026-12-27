@@ -70,7 +70,14 @@ struct TextLayout {
 
 TextLayout layout_text(const std::vector<TextRun>& runs, const TextStyle& style);
 
-// Draws the first `visible` characters (and the ruby over them) into an RGBA bitmap of w x h.
-void rasterize_text(const TextLayout& layout, const TextStyle& style, int visible, int w, int h, std::vector<uint8_t>& rgba, float scale = 1.f);
+// The renderer uploads each bitmap synchronously before the next rasterization.
+class TextRaster {
+public:
+	// Draw the visible characters and their ruby. The next call reuses the returned storage.
+	const uint8_t* draw(const TextLayout& layout, const TextStyle& style, int visible, int w, int h, float scale);
+private:
+	std::unique_ptr<uint8_t[]> pixels_;
+	size_t capacity_ = 0;
+};
 
 } // namespace omw
